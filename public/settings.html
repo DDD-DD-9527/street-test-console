@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模块设置 · AI 测试平台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#1f2937;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.topbar{background:#1f2d3d;color:#fff;padding:13px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar h1{margin:0;font-size:17px}.topbar .sub{color:#9fb3c8;font-size:12px;margin-top:2px}
+.nav a{color:#dbe6f0;text-decoration:none;font-size:13px;background:#2a3f55;border:1px solid #3a5069;border-radius:7px;padding:6px 11px;margin-left:8px}
+.wrap{max-width:900px;margin:16px auto;padding:0 16px 40px}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:14px 16px;margin-bottom:12px}
+.mod{border:1px solid #e6ebf2;border-radius:10px;padding:12px;margin-bottom:10px}
+.mrow{display:flex;gap:8px;align-items:center}
+.mrow input{flex:1;padding:8px 10px;border:1px solid #d5dbe3;border-radius:8px;font-size:14px;font-weight:600}
+.subrow{display:flex;gap:8px;align-items:center;margin-top:8px;padding-left:16px}
+.subrow input{flex:1;padding:7px 10px;border:1px solid #d5dbe3;border-radius:7px;font-size:13px}
+.btn{cursor:pointer;border:0;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:600}
+.btn.primary{background:#ae3e3d;color:#fff}.btn.ghost{background:#f2f5f9;color:#344054}.btn.danger{background:#fdecec;color:#c62828}
+.hint{color:#8a94a6;font-size:12px;line-height:1.6}
+.bar{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.warn{color:#c77700;font-size:12px}
+</style>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/app.css"></head><body data-page="settings" data-crumb='[{"label":"模块与目录","href":"/settings.html"}]'>
+<div class="topbar"><div><h1>模块设置</h1><div class="sub">维护「模块 → 二级模块」，用例挂在二级模块下</div></div>
+<div class="nav"><a href="/">← 首页</a><a href="/cases.html">用例库</a><a href="/new-run.html">+ 新建运行</a></div></div>
+<div class="wrap">
+  <div class="card"><div class="hint">删除二级模块不会删除其下用例，用例会显示为“未分类”，可在用例库中重新归属。</div><div class="bar"><button class="btn ghost" onclick="addModule()">+ 模块</button><button class="btn primary" onclick="save()">保存</button></div></div>
+  <div id="mods"></div>
+</div>
+<script>
+let TAX={modules:[]}, CASES=[]
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+async function load(){
+  const [t,c]=await Promise.all([fetch('/api/taxonomy').then(r=>r.json()),fetch('/api/cases').then(r=>r.json())])
+  TAX=t||{modules:[]};CASES=c.cases||[];render()
+}
+const cnt=id=>CASES.filter(c=>c.subId===id).length
+function render(){
+  document.getElementById('mods').innerHTML=(TAX.modules||[]).map((m,mi)=>`<div class="card"><div class="mrow">
+    <input value="${esc(m.name)}" oninput="TAX.modules[${mi}].name=this.value">
+    <button class="btn ghost" onclick="addSub(${mi})">+ 二级模块</button>
+    <button class="btn danger" onclick="delModule(${mi})">删除</button></div>
+    ${(m.subs||[]).map((s,si)=>`<div class="subrow"><input value="${esc(s.name)}" oninput="TAX.modules[${mi}].subs[${si}].name=this.value">
+      <span class="hint">${cnt(s.id)} 个用例</span><button class="btn danger" onclick="delSub(${mi},${si})">删除</button></div>`).join('')||'<div class="hint" style="margin-top:8px;padding-left:16px">暂无二级模块</div>'}
+  </div>`).join('')||'<div class="card hint">暂无模块</div>'
+}
+function addModule(){TAX.modules.push({id:'m-'+Date.now().toString(36),name:'新模块',subs:[]});render()}
+function addSub(mi){TAX.modules[mi].subs=TAX.modules[mi].subs||[];TAX.modules[mi].subs.push({id:'s-'+Date.now().toString(36),name:'新二级模块'});render()}
+function delModule(mi){if(!confirm('删除模块及其二级模块？（用例不会删除）'))return;TAX.modules.splice(mi,1);render()}
+function delSub(mi,si){const s=TAX.modules[mi].subs[si];if(cnt(s.id)>0&&!confirm('该二级模块下还有 '+cnt(s.id)+' 个用例，删除后会变为未分类。继续？'))return;TAX.modules[mi].subs.splice(si,1);render()}
+async function save(){
+  const r=await fetch('/api/taxonomy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(TAX)})
+  if(!r.ok){alert('保存失败');return}
+  alert('已保存');load()
+}
+load()
+</script>
+<script src="/app.js" defer></script></body></html>
+
+

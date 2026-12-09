@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运行记录 · AI 测试平台</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { padding: 13px 15px; }
+  .kpi b { font-size: 22px; display: block; letter-spacing: -.5px; }
+  .kpi span { font-size: 11.5px; }
+  .kpi .up { color: var(--ok); } .kpi .down { color: var(--bad); } .kpi .warn { color: var(--warn); }
+  .filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .filters .grow { flex: 1; min-width: 8px; }
+  .filters input[type=search] { width: 220px; padding: 6px 10px; font-size: 12.5px; }
+  .filters select { padding: 6px 9px; font-size: 12.5px; }
+  .dgroup td { background: #fbfbfd; font-size: 11.5px; color: var(--muted); font-weight: 700; padding: 7px 12px; letter-spacing: .02em; }
+  .tbl td.act { text-align: right; white-space: nowrap; }
+  .tbl .t-main, .tbl .t-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tbl td.act a, .tbl td.act button { text-decoration: none; }
+  .linkbtn { border: 1px solid var(--line-strong); background: #fff; border-radius: 7px; padding: 4px 9px; font-size: 11.5px; cursor: pointer; color: #4a5160; text-decoration: none; display: inline-block; }
+  .linkbtn:hover { background: #f6f7fb; }
+  .linkbtn.pri { background: var(--accent-soft); border-color: #d9dcff; color: #3f3fb8; font-weight: 600; }
+  .bar { height: 6px; border-radius: 999px; background: #eef0f4; overflow: hidden; min-width: 66px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #5b5bd6, #7c6cf6); }
+  .bar i.bad { background: linear-gradient(90deg, #d6455d, #ea7a8c); }
+</style>
+</head>
+<body data-page="runs" data-crumb='[{"label":"运行记录","href":"/runs.html"}]'>
+
+<div class="topbar"><div><h1>运行记录</h1><div class="sub">全部执行记录：状态、结果、证据与归因入口</div></div></div>
+
+<div class="pagewrap">
+  <div class="pagehead">
+    <div><h2>运行记录</h2><div class="desc">按状态 / 模块 / 关键字筛选；点开单条查看报告、证据与归因</div></div>
+    <div class="right"><span class="hint" id="sumInfo" style="font-size:11.5px;color:var(--muted-2)"></span></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section class="panel">
+    <div class="filters">
+      <div class="chips" id="statusChips"></div>
+      <span class="grow"></span>
+      <select id="modSel"><option value="">全部模块</option></select>
+      <select id="sortSel">
+        <option value="time">按时间（新→旧）</option>
+        <option value="timeAsc">按时间（旧→新）</option>
+        <option value="steps">按步骤数</option>
+      </select>
+      <input id="q" type="search" placeholder="搜套件 / 环境 / ID" autocomplete="off">
+    </div>
+    <table class="tbl">
+      <thead><tr>
+        <th style="width:34%">运行 / 用例</th><th style="width:10%">状态</th><th style="width:14%">结果</th>
+        <th style="width:16%">环境</th><th style="width:9%">耗时</th><th style="width:11%">开始时间</th><th></th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="panel-foot"><div class="pager" style="padding:0" id="pager"></div></div>
+  </section>
+</div>
+
+<script>
+let RUNS = [], CASES = [], TAX = { modules: [] };
+const state = { status: '', mod: '', q: '', sort: 'time', page: 1 };
+const PAGE_SIZE = 12;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+
+function dirOf(subId) { for (const m of TAX.modules || []) for (const s of (m.subs || [])) if (s.id === subId) return { m, s }; return null; }
+function runModules(r) {
+  const out = [];
+  (r.caseIds || []).forEach(id => {
+    const c = CASES.find(x => x.id === id);
+    const d = c && dirOf(c.subId);
+    if (d) out.push(d.m.name);
+  });
+  if (!out.length && r.envId) out.push(r.envId === 'student' ? '学生端' : r.envId);
+  return [...new Set(out)].slice(0, 2);
+}
+function statusOf(r) {
+  if (r.status === 'pending') return { key: 'pending', label: '待执行', cls: 'warn' };
+  if (r.status === 'running') return { key: 'running', label: '执行中', cls: 'info' };
+  if (r.status === 'failed' || String(r.verdict || '').toUpperCase() === 'FAIL') return { key: 'failed', label: '失败', cls: 'bad' };
+  return { key: 'done', label: '已完成', cls: 'ok' };
+}
+function passedRate(r) {
+  const total = Number(r.steps || 0), passed = Number(r.passed || 0);
+  if (!total) return null;
+  return Math.round((passed / total) * 100);
+}
+
+function filtered() {
+  const ql = state.q.toLowerCase();
+  let rows = RUNS.filter(r => {
+    if (state.status && statusOf(r).key !== state.status) return false;
+    if (state.mod) {
+      const mods = runModules(r);
+      if (!mods.some(m => m === state.mod)) return false;
+    }
+    if (ql && ![r.suite, r.id, r.env, r.status, r.verdict].join(' ').toLowerCase().includes(ql)) return false;
+    return true;
+  });
+  const ts = r => new Date(r.createdAt || r.startTime || 0).getTime() || 0;
+  if (state.sort === 'steps') rows.sort((a, b) => Number(b.steps || 0) - Number(a.steps || 0));
+  else if (state.sort === 'timeAsc') rows.sort((a, b) => ts(a) - ts(b));
+  else rows.sort((a, b) => ts(b) - ts(a));
+  return rows;
+}
+
+function renderKpis() {
+  const done = RUNS.filter(r => statusOf(r).key === 'done').length;
+  const fail = RUNS.filter(r => statusOf(r).key === 'failed').length;
+  const pending = RUNS.filter(r => ['pending', 'running'].includes(statusOf(r).key)).length;
+  const rate = (done + fail) ? Math.round((done / (done + fail)) * 100) : null;
+  $('kpis').innerHTML =
+    '<div class="kpi"><b>' + RUNS.length + '</b><span>运行记录</span></div>' +
+    '<div class="kpi"><b class="warn">' + pending + '</b><span>待执行 / 执行中</span></div>' +
+    '<div class="kpi"><b class="up">' + done + '</b><span>已完成</span></div>' +
+    '<div class="kpi"><b class="down">' + fail + '</b><span>失败</span></div>' +
+    '<div class="kpi"><b>' + (rate == null ? '—' : rate + '%') + '</b><span>通过率</span></div>';
+}
+
+function renderChips() {
+  const counts = { '': RUNS.length, pending: 0, running: 0, done: 0, failed: 0 };
+  RUNS.forEach(r => counts[statusOf(r).key] = (counts[statusOf(r).key] || 0) + 1);
+  const items = [['', '全部'], ['pending', '待执行'], ['running', '执行中'], ['done', '已完成'], ['failed', '失败']];
+  $('statusChips').innerHTML = items.map(([k, label]) =>
+    '<button class="chip ' + (state.status === k ? 'on' : '') + '" data-st="' + k + '">' + label + '<span class="n">' + (counts[k] || 0) + '</span></button>').join('');
+  $('statusChips').querySelectorAll('[data-st]').forEach(el => el.addEventListener('click', () => {
+    state.status = el.dataset.st; state.page = 1; writeState(); render();
+  }));
+}
+
+function render() {
+  const rows = filtered();
+  renderKpis(); renderChips();
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  if (state.page > pages) state.page = pages;
+  const slice = rows.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+  if (!rows.length) {
+    $('tbody').innerHTML = '<tr><td colspan="7"><div class="empty2">没有匹配的运行记录</div></td></tr>';
+    $('pager').innerHTML = '';
+    return;
+  }
+
+  let html = '', lastDay = '';
+  slice.forEach(r => {
+    const st = statusOf(r);
+    const day = String(r.startTime || r.createdAt || '').slice(0, 10) || '未记录日期';
+    if (day !== lastDay) { html += '<tr class="dgroup"><td colspan="7">' + esc(day) + '</td></tr>'; lastDay = day; }
+    const total = Number(r.steps || 0), passed = Number(r.passed || 0);
+    const rate = passedRate(r);
+    const result = (r.status === 'pending' || r.status === 'running')
+      ? '<span class="badge mute">' + (r.status === 'running' ? '执行中' : '未执行') + '</span>'
+      : total
+      ? '<div style="display:flex;align-items:center;gap:8px"><span class="badge ' + (rate === 100 ? 'ok' : (Number(r.failed || 0) ? 'bad' : 'info')) + '">' +
+        (r.verdict || (rate === 100 ? 'PASS' : '部分')) + ' ' + passed + '/' + total + '</span>' +
+        '<span class="bar"><i class="' + (Number(r.failed || 0) ? 'bad' : '') + '" style="width:' + rate + '%"></i></span></div>'
+      : '<span class="badge mute">未执行</span>';
+    const mods = runModules(r).map(m => '<span class="tg" style="background:#f2f4f8;color:#5b6472">' + esc(m) + '</span>').join('');
+    const primary = r.status === 'pending'
+      ? '<a class="linkbtn pri" href="/run.html?id=' + encodeURIComponent(r.id) + '">执行任务</a>'
+      : (r.hasReport ? '<a class="linkbtn pri" href="/report/' + encodeURIComponent(r.id) + '/" target="_blank">报告</a>' : '') +
+        '<a class="linkbtn" href="/run.html?id=' + encodeURIComponent(r.id) + '">详情</a>';
+    html += '<tr>' +
+      '<td><div class="t-main">' + esc(r.suite || r.id) + '</div><div class="t-sub">' + mods + ' ' + esc(r.id) + '</div></td>' +
+      '<td><span class="badge ' + st.cls + '"><span class="d"></span>' + st.label + '</span></td>' +
+      '<td>' + result + '</td>' +
+      '<td style="font-size:11.5px;color:#596172">' + esc(r.env || '-') + '</td>' +
+      '<td class="num" style="font-size:11.5px;color:#596172">' + esc(r.duration || '-') + '</td>' +
+      '<td class="num" style="font-size:11.5px;color:#596172">' + esc(String(r.startTime || '').slice(5, 16) || '-') + '</td>' +
+      '<td class="act">' + primary + '</td></tr>';
+  });
+  $('tbody').innerHTML = html;
+
+  let btns = '';
+  let from = Math.max(1, state.page - 2), to = Math.min(pages, from + 4); from = Math.max(1, to - 4);
+  for (let i = from; i <= to; i++) btns += '<button data-p="' + i + '" class="' + (i === state.page ? 'on' : '') + '">' + i + '</button>';
+  $('pager').innerHTML = '<span class="info">共 ' + rows.length + ' 条 · 第 ' + state.page + '/' + pages + ' 页</span>' +
+    '<button data-p="prev" ' + (state.page <= 1 ? 'disabled' : '') + '>上一页</button>' + btns +
+    '<button data-p="next" ' + (state.page >= pages ? 'disabled' : '') + '>下一页</button>';
+  $('pager').querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.p;
+    state.page = p === 'prev' ? state.page - 1 : p === 'next' ? state.page + 1 : parseInt(p, 10);
+    writeState(); render();
+  }));
+}
+
+function readState() {
+  const q = App.qs();
+  state.status = q.get('status') || '';
+  state.mod = q.get('mod') || '';
+  state.q = q.get('q') || '';
+  state.sort = q.get('sort') || 'time';
+  state.page = Math.max(1, parseInt(q.get('page') || '1', 10) || 1);
+}
+function writeState() {
+  App.setQs({ status: state.status, mod: state.mod, q: state.q, sort: state.sort === 'time' ? '' : state.sort, page: state.page > 1 ? state.page : '' });
+}
+
+async function load() {
+  try {
+    const [r, c, t] = await Promise.all([
+      fetch('/api/runs').then(x => x.json()),
+      fetch('/api/cases').then(x => x.json()),
+      fetch('/api/taxonomy').then(x => x.json())
+    ]);
+    RUNS = r.runs || []; CASES = c.cases || []; TAX = t || { modules: [] };
+  } catch (e) {
+    $('tbody').innerHTML = '<tr><td colspan="7"><div class="empty2">接口不可用：' + esc(e.message) + '</div></td></tr>';
+    return;
+  }
+  const mods = [...new Set(RUNS.flatMap(runModules))];
+  $('modSel').innerHTML = '<option value="">全部模块</option>' + mods.map(m => '<option ' + (m === state.mod ? 'selected' : '') + '>' + esc(m) + '</option>').join('');
+  $('sortSel').value = state.sort;
+  $('q').value = state.q;
+  const latest = RUNS.slice().sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))[0];
+  $('sumInfo').textContent = RUNS.length + ' 条记录' + (latest ? ' · 最近 ' + String(latest.startTime || '').slice(0, 16) : '');
+  render();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  readState();
+  $('modSel').addEventListener('change', () => { state.mod = $('modSel').value; state.page = 1; writeState(); render(); });
+  $('sortSel').addEventListener('change', () => { state.sort = $('sortSel').value; state.page = 1; writeState(); render(); });
+  let t = null;
+  $('q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { state.q = $('q').value.trim(); state.page = 1; writeState(); render(); }, 160); });
+  load();
+});
+</script>
+<script src="/app.js" defer></script>
+</body>
+</html>

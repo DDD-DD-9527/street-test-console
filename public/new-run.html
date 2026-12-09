@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新建运行 · AI 测试平台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#1f2937;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.topbar{background:#1f2d3d;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar h1{margin:0;font-size:18px}.topbar .sub{color:#9fb3c8;font-size:12px;margin-top:3px}
+.nav a{color:#dbe6f0;text-decoration:none;font-size:13px;background:#2a3f55;border:1px solid #3a5069;border-radius:7px;padding:7px 12px;margin-left:8px}
+.wrap{max-width:1080px;margin:18px auto;padding:0 16px 44px}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:16px 18px;margin-bottom:12px}
+h3{margin:0 0 10px;font-size:14px;color:#1f2d3d}
+.case{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #e6ebf2;border-radius:9px;margin-bottom:8px}
+.case .info{flex:1;min-width:0}
+.case .t{font-size:14px;font-weight:600}
+.case .d{color:#667085;font-size:12.5px;margin-top:3px;line-height:1.5}
+.case .tag{font-size:11px;background:#eef3fa;color:#35506b;border-radius:10px;padding:2px 8px;margin-left:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.row label{font-size:12.5px;color:#475467;display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px}
+.row input,.row select{padding:8px 10px;border:1px solid #d5dbe3;border-radius:8px;font-size:13px}
+.btn{cursor:pointer;border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:600}
+.btn.primary{background:#ae3e3d;color:#fff}.btn.ghost{background:#f2f5f9;color:#344054}
+pre{background:#0f2033;color:#c7d2de;border-radius:9px;padding:14px;overflow:auto;font-size:12.5px;line-height:1.6;max-height:420px;white-space:pre-wrap}
+.hint{color:#8a94a6;font-size:12px}
+.result{display:none}.result.show{display:block}
+</style>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/app.css"></head><body data-page="newrun" data-crumb='[{"label":"新建运行","href":"/new-run.html"}]'>
+<div class="topbar"><div><h1>新建运行</h1><div class="sub">选用例 + 环境 + 账号 → 生成任务，交给 AI 执行后回写</div></div>
+<div class="nav"><a href="/">← 首页</a><a href="/cases.html">用例库</a></div></div>
+<div class="wrap">
+  <div class="card"><h3>1. 选择用例</h3><div id="cases" class="hint">加载中…</div></div>
+  <div class="card"><h3>2. 环境 / 账号 / 目标</h3>
+    <div class="row">
+      <label>环境<select id="env" onchange="onEnv()"></select></label>
+      <label>角色<select id="role" onchange="onRole()"></select></label>
+    </div>
+    <div class="hint" id="tokenState" style="margin-top:4px">令牌：--</div>
+    <div class="row"><label style="flex:1">账号说明（可选）<input id="account" placeholder="如：指定测试账号/备注"></label></div>
+    <div class="row"><label style="flex:1">验证目标<input id="goal" placeholder="如：核销主流程回归 + 权限隔离"></label></div>
+    <div class="row"><label style="flex:1">备注（可选）<input id="note" placeholder="数据前置、注意事项"></label></div>
+    <div class="row"><button class="btn primary" onclick="create()">生成运行任务</button><span class="hint">生成后会把执行说明写入 runs/&lt;id&gt;/task.md</span></div>
+  </div>
+  <div class="card result" id="result"><h3>任务已生成</h3><div id="rlink" style="margin-bottom:10px"></div><pre id="task"></pre>
+    <div class="row"><button class="btn ghost" onclick="copyTask()">复制任务说明</button><a class="btn primary" id="openRun" href="#" style="text-decoration:none;text-align:center">打开运行详情</a></div>
+  </div>
+</div>
+<script>
+let CASES=[], TAX={modules:[]}, ENVS=[], ACC={}
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+async function load(){
+  const [c,t,e,a]=await Promise.all([
+    fetch('/api/cases').then(r=>r.json()),
+    fetch('/api/taxonomy').then(r=>r.json()),
+    fetch('/api/envs').then(r=>r.json()),
+    fetch('/api/accounts').then(r=>r.json())
+  ])
+  CASES=c.cases||[];TAX=t||{modules:[]};ENVS=e.envs||[];ACC=a.accounts||{}
+  document.getElementById('env').innerHTML=ENVS.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'（'+esc(x.baseUrl)+'）</option>').join('')
+  onEnv()
+  const box=document.getElementById('cases')
+  if(!CASES.length){box.innerHTML='暂无用例，先去 <a href="/cases.html">用例库</a> 新增';return}
+  let html=''
+  TAX.modules.forEach(m=>{(m.subs||[]).forEach(s=>{
+    const list=CASES.filter(c=>c.subId===s.id)
+    if(!list.length)return
+    html+='<div style="margin:10px 0 6px;font-size:12.5px;font-weight:700;color:#35506b">'+esc(m.name)+' / '+esc(s.name)+'</div>'
+    html+=list.map(c=>`<label class="case"><input type="checkbox" data-id="${esc(c.id)}" ${c.enabled!==false?'checked':''}>
+      <span class="info"><span class="t">${esc(c.title)}<span class="tag">${esc(c.id)}</span></span><span class="d">${esc(c.scenario||'')}</span></span></label>`).join('')
+  })})
+  const orphans=CASES.filter(c=>!TAX.modules.some(m=>(m.subs||[]).some(s=>s.id===c.subId)))
+  if(orphans.length){html+='<div style="margin:10px 0 6px;font-size:12.5px;font-weight:700;color:#8a5a00">未分类</div>'+orphans.map(c=>`<label class="case"><input type="checkbox" data-id="${esc(c.id)}" ${c.enabled!==false?'checked':''}><span class="info"><span class="t">${esc(c.title)}<span class="tag">${esc(c.id)}</span></span><span class="d">${esc(c.scenario||'')}</span></span></label>`).join('')}
+  box.innerHTML=html
+}
+function curEnv(){return ENVS.find(x=>x.id===document.getElementById('env').value)}
+function onEnv(){
+  const e=curEnv();if(!e)return
+  document.getElementById('role').innerHTML=(e.roles||[]).map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join('')
+  onRole()
+}
+function onRole(){
+  const e=curEnv();const r=document.getElementById('role').value
+  const ok=e&&ACC[e.id]&&ACC[e.id][r]
+  document.getElementById('tokenState').innerHTML='令牌：'+(ok?'<span style="color:#2e7d32">已配置</span>':'<span style="color:#c77700">未配置（data/accounts.json）</span>')
+}
+function picked(){return [...document.querySelectorAll('#cases input[type=checkbox]:checked')].map(x=>x.dataset.id)}
+async function create(){
+  const ids=picked();if(!ids.length){alert('请至少选择一个用例');return}
+  const body={caseIds:ids,envId:document.getElementById('env').value,roleId:document.getElementById('role').value,account:document.getElementById('account').value.trim(),goal:document.getElementById('goal').value.trim(),note:document.getElementById('note').value.trim()}
+  const r=await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const j=await r.json();if(!r.ok){alert(j.error||'创建失败');return}
+  const t=await fetch('/api/runs/'+encodeURIComponent(j.id)+'/task').then(x=>x.text())
+  document.getElementById('task').textContent=t
+  document.getElementById('rlink').innerHTML='运行 ID：<code>'+esc(j.id)+'</code>　状态：<b style="color:#c77700">待执行</b>'
+  document.getElementById('openRun').href='/run.html?id='+encodeURIComponent(j.id)
+  document.getElementById('result').classList.add('show')
+  document.getElementById('result').scrollIntoView({behavior:'smooth'})
+}
+function copyTask(){navigator.clipboard.writeText(document.getElementById('task').textContent).then(()=>alert('已复制'))}
+load()
+</script>
+<script src="/app.js" defer></script></body></html>
+
+

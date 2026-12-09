@@ -1,0 +1,30 @@
+{
+  "modules": [
+    {
+      "id": "m-street",
+      "name": "街区体验",
+      "subs": [
+        {
+          "id": "s-verify",
+          "name": "核销"
+        },
+        {
+          "id": "s-buy",
+          "name": "购买/下单"
+        },
+        {
+          "id": "s-permission",
+          "name": "权限与隔离"
+        },
+        {
+          "id": "s-teacher",
+          "name": "教师端"
+        },
+        {
+          "id": "s-admin",
+          "name": "后台端"
+        }
+      ]
+    }
+  ]
+}

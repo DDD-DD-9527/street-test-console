@@ -1,0 +1,15 @@
+{
+  "id": "运行ID（建议 时间-套件，如 20261208-1142-street-verify）",
+  "suite": "套件名称，如 街区体验·核销主流程（学生链路）",
+  "env": "运行环境，如 学生端 18080 · 测试环境 10086",
+  "startTime": "YYYY-MM-DD HH:mm:ss",
+  "duration": "如 ≈4m35s",
+  "steps": 0,
+  "passed": 0,
+  "failed": 0,
+  "blocked": 0,
+  "verdict": "PASS | FAIL | BLOCKED",
+  "notes": "受限/备注说明（可空）",
+  "report": "index.html",
+  "createdAt": "YYYY-MM-DDTHH:mm:ss+08:00"
+}

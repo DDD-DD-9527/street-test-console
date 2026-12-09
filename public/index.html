@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>概览 · AI 测试平台</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .hero h2 { margin: 0; font-size: 21px; letter-spacing: -.5px; }
+  .hero .desc { margin-top: 5px; font-size: 12.5px; color: var(--muted); }
+  .hero .right { display: flex; gap: 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi b { font-size: 23px; display: block; letter-spacing: -.6px; }
+  .kpi span { font-size: 11.5px; }
+  .kpi .up { color: var(--ok); } .kpi .down { color: var(--bad); } .kpi .warn { color: var(--warn); }
+  .kpi .hint { font-size: 10.5px; color: var(--muted-2); margin-top: 6px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1080px) { .cols { grid-template-columns: 1fr; } }
+  .tbl td.act { text-align: right; white-space: nowrap; }
+  .linkbtn { border: 1px solid var(--line-strong); background: #fff; border-radius: 7px; padding: 4px 9px; font-size: 11.5px; cursor: pointer; color: #4a5160; text-decoration: none; display: inline-block; }
+  .linkbtn:hover { background: #f6f7fb; }
+  .linkbtn.pri { background: var(--accent-soft); border-color: #d9dcff; color: #3f3fb8; font-weight: 600; }
+  .cov { padding: 4px 0; }
+  .covrow { display: grid; grid-template-columns: minmax(0, 1fr) 54px 74px 92px; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f3f4f8; font-size: 12.5px; }
+  .covrow:last-child { border-bottom: 0; }
+  .covrow .nm { font-weight: 600; color: #1d2230; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .covrow .nm small { display: block; font-weight: 400; color: var(--muted-2); font-size: 11px; margin-top: 2px; }
+  .covrow .v { text-align: right; font-variant-numeric: tabular-nums; color: #4a5160; }
+  .covrow .v small { color: var(--muted-2); font-size: 10.5px; }
+  .track { height: 6px; border-radius: 999px; background: #eef0f4; overflow: hidden; }
+  .track i { display: block; height: 100%; background: linear-gradient(90deg, #5b5bd6, #7c6cf6); }
+  .quick { display: grid; gap: 8px; padding: 12px 14px; }
+  .quick a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; text-decoration: none; color: #242833; font-size: 12.5px; font-weight: 600; transition: all .14s ease; }
+  .quick a:hover { border-color: #d7dae2; background: #fafbff; }
+  .quick a span.ic { width: 26px; height: 26px; border-radius: 8px; background: var(--accent-soft); color: #4a4ac4; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .quick a small { display: block; font-weight: 400; color: var(--muted-2); font-size: 11px; margin-top: 1px; }
+</style>
+</head>
+<body data-page="overview" data-crumb='[{"label":"概览"}]'>
+
+<div class="topbar"><div><h1>AI 测试基座</h1><div class="sub">通用测试执行与诊断基座：环境/角色/模块/用例可配置，街区体验为首个接入模块</div></div></div>
+
+<div class="pagewrap">
+  <div class="hero">
+    <div>
+      <h2>概览</h2>
+      <div class="desc">执行、证据、归因一屏；明细进「用例库 / 运行记录」，配置进「模块与目录」</div>
+    </div>
+    <div class="right">
+      <span class="hint" id="updatedAt" style="font-size:11.5px;color:var(--muted-2)"></span>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="cols">
+    <section class="panel">
+      <div class="panel-head"><span>最近运行</span><span class="sp"></span><a href="/runs.html" style="font-size:11.5px;color:var(--accent);text-decoration:none;font-weight:600">全部记录 →</a></div>
+      <table class="tbl">
+        <thead><tr><th>运行</th><th style="width:76px">状态</th><th style="width:92px">结果</th><th style="width:88px">时间</th><th style="width:104px"></th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </section>
+
+    <div style="display:grid;gap:14px">
+      <section class="panel">
+        <div class="panel-head"><span>模块覆盖</span><span class="sp"></span><span style="font-weight:600;color:var(--muted-2);font-size:11.5px" id="covSum"></span></div>
+        <div class="cov" id="cov"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>快捷入口</span></div>
+        <div class="quick">
+          <a href="/cases.html"><span class="ic">≡</span><span>用例库<small>模块 → 二级模块 → 用例，步骤可编辑</small></span></a>
+          <a href="/new-run.html"><span class="ic">▶</span><span>新建运行<small>选用例 + 环境 + 账号，生成可执行任务</small></span></a>
+          <a href="/settings.html"><span class="ic">⚙</span><span>模块与目录<small>维护模块 / 二级模块</small></span></a>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+let RUNS = [], CASES = [], TAX = { modules: [] };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+function dirOf(subId) { for (const m of TAX.modules || []) for (const s of (m.subs || [])) if (s.id === subId) return { m, s }; return null; }
+function statusOf(r) {
+  if (r.status === 'pending') return { key: 'pending', label: '待执行', cls: 'warn' };
+  if (r.status === 'running') return { key: 'running', label: '执行中', cls: 'info' };
+  if (r.status === 'failed' || String(r.verdict || '').toUpperCase() === 'FAIL') return { key: 'failed', label: '失败', cls: 'bad' };
+  return { key: 'done', label: '已完成', cls: 'ok' };
+}
+function ts(r) { return new Date(r.createdAt || r.startTime || 0).getTime() || 0; }
+
+function renderKpis() {
+  const done = RUNS.filter(r => statusOf(r).key === 'done').length;
+  const fail = RUNS.filter(r => statusOf(r).key === 'failed').length;
+  const pending = RUNS.filter(r => ['pending', 'running'].includes(statusOf(r).key)).length;
+  const active = CASES.filter(c => c.enabled !== false).length;
+  const rate = (done + fail) ? Math.round((done / (done + fail)) * 100) : null;
+  const totalSteps = RUNS.reduce((a, r) => a + Number(r.steps || 0), 0);
+  $('kpis').innerHTML =
+    '<div class="kpi"><b>' + active + '</b><span>启用用例</span><div class="hint">共 ' + CASES.length + ' 条 · ' + (TAX.modules || []).length + ' 个模块</div></div>' +
+    '<div class="kpi"><b class="warn">' + pending + '</b><span>待执行 / 执行中</span><div class="hint">选定用例后交给 AI 执行</div></div>' +
+    '<div class="kpi"><b>' + (rate == null ? '—' : rate + '%') + '</b><span>通过率</span><div class="hint">' + done + ' 完成 / ' + fail + ' 失败</div></div>' +
+    '<div class="kpi"><b>' + totalSteps + '</b><span>累计验证步骤</span><div class="hint">' + RUNS.length + ' 次运行记录</div></div>';
+}
+
+function renderRecent() {
+  const rows = RUNS.slice().sort((a, b) => ts(b) - ts(a)).slice(0, 6);
+  if (!rows.length) { $('tbody').innerHTML = '<tr><td colspan="5"><div class="empty2">暂无运行记录，点右上「+ 新建运行」开始</div></td></tr>'; return; }
+  $('tbody').innerHTML = rows.map(r => {
+    const st = statusOf(r);
+    const total = Number(r.steps || 0), passed = Number(r.passed || 0);
+    const rate = total ? Math.round((passed / total) * 100) : 0;
+    const result = (r.status === 'pending' || r.status === 'running')
+      ? '<span class="badge mute">' + (r.status === 'running' ? '执行中' : '未执行') + '</span>'
+      : total
+      ? '<span class="badge ' + (rate === 100 ? 'ok' : (Number(r.failed || 0) ? 'bad' : 'info')) + '">' + esc(r.verdict || '部分') + ' ' + passed + '/' + total + '</span>'
+      : '<span class="badge mute">未执行</span>';
+    const act = r.status === 'pending'
+      ? '<a class="linkbtn pri" href="/run.html?id=' + encodeURIComponent(r.id) + '">执行</a>'
+      : (r.hasReport ? '<a class="linkbtn pri" href="/report/' + encodeURIComponent(r.id) + '/" target="_blank">报告</a> ' : '') +
+        '<a class="linkbtn" href="/run.html?id=' + encodeURIComponent(r.id) + '">详情</a>';
+    return '<tr><td><div class="t-main">' + esc(r.suite || r.id) + '</div><div class="t-sub">' + esc(r.env || '-') + '</div></td>' +
+      '<td><span class="badge ' + st.cls + '"><span class="d"></span>' + st.label + '</span></td>' +
+      '<td>' + result + '</td>' +
+      '<td class="num" style="font-size:11.5px;color:#596172">' + esc(String(r.startTime || '').slice(5, 16) || '-') + '</td>' +
+      '<td class="act">' + act + '</td></tr>';
+  }).join('');
+}
+
+function renderCoverage() {
+  const mods = TAX.modules || [];
+  if (!mods.length) { $('cov').innerHTML = '<div class="empty2">还没有模块，去「模块与目录」创建</div>'; $('covSum').textContent = ''; return; }
+  const maxCases = Math.max(1, ...mods.map(m => CASES.filter(c => (m.subs || []).some(s => s.id === c.subId)).length));
+  const html = mods.map(m => {
+    const subs = m.subs || [];
+    const cases = CASES.filter(c => subs.some(s => s.id === c.subId));
+    const related = RUNS.filter(r => (r.caseIds || []).some(id => { const c = CASES.find(x => x.id === id); return c && subs.some(s => s.id === c.subId); }));
+    const last = related.sort((a, b) => ts(b) - ts(a))[0];
+    const pct = Math.round((cases.length / maxCases) * 100);
+    return '<div class="covrow"><div class="nm">' + esc(m.name) + '<small>' + subs.length + ' 个二级模块 · ' + related.length + ' 次运行</small></div>' +
+      '<div class="v">' + cases.length + '<small> 条</small></div>' +
+      '<div class="v" style="text-align:left"><span class="track"><i style="width:' + pct + '%"></i></span></div>' +
+      '<div class="v" style="font-size:11px;color:#8b93a1">' + (last ? esc(String(last.startTime || '').slice(5, 10)) : '未运行') + '</div></div>';
+  }).join('');
+  $('cov').innerHTML = html;
+  $('covSum').textContent = CASES.length + ' 条用例';
+}
+
+async function load() {
+  try {
+    const [r, c, t] = await Promise.all([
+      fetch('/api/runs').then(x => x.json()),
+      fetch('/api/cases').then(x => x.json()),
+      fetch('/api/taxonomy').then(x => x.json())
+    ]);
+    RUNS = r.runs || []; CASES = c.cases || []; TAX = t || { modules: [] };
+  } catch (e) {
+    $('kpis').innerHTML = '<div class="empty2">接口不可用：' + esc(e.message) + '<br>请先启动本地服务（node server.js）</div>';
+    return;
+  }
+  renderKpis(); renderRecent(); renderCoverage();
+  const latest = RUNS.slice().sort((a, b) => ts(b) - ts(a))[0];
+  $('updatedAt').textContent = latest ? '最近一次运行 ' + (latest.startTime || '') : '';
+}
+document.addEventListener('DOMContentLoaded', load);
+</script>
+<script src="/app.js" defer></script>
+</body>
+</html>

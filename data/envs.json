@@ -1,0 +1,24 @@
+[
+  {
+    "id": "student",
+    "name": "学生端",
+    "baseUrl": "http://127.0.0.1:18080",
+    "roles": [
+      { "id": "student", "name": "普通学生" },
+      { "id": "manager", "name": "主理人" },
+      { "id": "staff", "name": "员工" }
+    ]
+  },
+  {
+    "id": "teacher",
+    "name": "教师端",
+    "baseUrl": "http://127.0.0.1:18081",
+    "roles": [{ "id": "teacher", "name": "教师/管理员" }]
+  },
+  {
+    "id": "admin",
+    "name": "后台端",
+    "baseUrl": "http://127.0.0.1:18084",
+    "roles": [{ "id": "admin", "name": "学校管理员" }]
+  }
+]

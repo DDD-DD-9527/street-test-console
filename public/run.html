@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>运行详情 · AI 测试平台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#1f2937;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.topbar{background:#1f2d3d;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.topbar h1{margin:0;font-size:17px}.topbar .sub{color:#9fb3c8;font-size:12px;margin-top:3px}
+.nav a{color:#dbe6f0;text-decoration:none;font-size:13px;background:#2a3f55;border:1px solid #3a5069;border-radius:7px;padding:7px 12px;margin-left:8px}
+.wrap{max-width:1280px;margin:18px auto;padding:0 16px 44px}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:16px 18px;margin-bottom:12px}
+.meta{color:#667085;font-size:13px;line-height:1.9}.meta code{background:#f2f5f9;padding:1px 6px;border-radius:5px}
+.pill{color:#fff;font-size:11px;padding:2px 10px;border-radius:10px;font-weight:600;background:#2e7d32}
+.pill.pending{background:#c77700}.pill.running{background:#1976d2}.pill.failed{background:#c62828}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+h3{margin:0 0 10px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.row label{font-size:12.5px;color:#475467;display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px}
+select,input,textarea{padding:8px 10px;border:1px solid #d5dbe3;border-radius:8px;font-size:13px;font-family:inherit}
+textarea{width:100%;min-height:70px}
+.btn{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:600;text-decoration:none;display:inline-block;text-align:center}
+.btn.primary{background:#ae3e3d;color:#fff}.btn.ghost{background:#f2f5f9;color:#344054}.btn.ok{background:#e8f5e9;color:#2e7d32}.btn.bad{background:#fdecec;color:#c62828}
+.ev{display:flex;gap:8px;flex-wrap:wrap}
+.ev a{display:block;border:1px solid #e6ebf2;border-radius:8px;padding:6px;text-decoration:none;color:#344054;font-size:11.5px;width:132px}
+.ev img{width:100%;height:82px;object-fit:cover;border-radius:4px;display:block;margin-bottom:4px}
+.ev .k{color:#98a2b3;font-size:10.5px}
+iframe.report{width:100%;height:620px;border:1px solid #e6ebf2;border-radius:8px;background:#0b1622}
+.hint{color:#8a94a6;font-size:12px;line-height:1.6}
+.sug{background:#fff7e6;border:1px solid #ffe0a3;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#8a5a00;margin-bottom:10px}
+pre.task{background:#0f2033;color:#c7d2de;border-radius:8px;padding:12px;font-size:12px;max-height:260px;overflow:auto;white-space:pre-wrap}
+</style>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/app.css"></head><body data-page="runs" data-crumb='[{"label":"运行记录","href":"/runs.html"},{"label":"运行详情"}]'>
+<div class="topbar"><div><h1 id="title">运行详情</h1><div class="sub" id="sub"></div></div>
+<div class="nav"><a href="/">← 首页</a><a href="/new-run.html">+ 新建运行</a></div></div>
+<div class="wrap">
+  <div class="card" id="head"></div>
+  <div class="grid">
+    <div>
+      <div class="card"><h3>测试报告</h3><div id="reportBox" class="hint">--</div></div>
+      <div class="card"><h3>任务说明（给 AI 执行）</h3><div class="row"><a class="btn ghost" id="taskLink" href="#" target="_blank">打开 task.md</a></div><pre class="task" id="task">--</pre></div>
+    </div>
+    <div>
+      <div class="card"><h3>问题诊断</h3>
+        <div class="sug" id="sug">--</div>
+        <div class="row"><button class="btn ghost" onclick="analyze()">分析代码</button><span class="hint" id="analysisState"></span></div>
+        <div id="analysis" class="hint" style="margin:6px 0 10px"></div>
+        <div class="row"><label>归因<select id="verdict">
+          <option value="frontend">前端</option><option value="backend">后端</option><option value="data">数据</option><option value="env">环境/配置</option><option value="case">用例问题</option><option value="unknown">待定</option>
+        </select></label><label>步骤序号<input id="stepIndex" type="number" min="1" placeholder="如 3"></label></div>
+        <div class="row"><label style="flex:1">说明 / 证据描述<textarea id="note" placeholder="如：核销接口返回 500；前端无报错"></textarea></label></div>
+        <div class="hint" style="margin-top:6px">关联证据（可多选）</div>
+        <div id="evChecks" class="hint"></div>
+        <div class="row"><button class="btn primary" onclick="saveDiag()">保存诊断</button><span class="hint" id="diagState"></span></div>
+      </div>
+      <div class="card"><h3>证据文件</h3><div class="ev" id="ev">--</div></div>
+    </div>
+  </div>
+</div>
+<script>
+const id=new URLSearchParams(location.search).get('id')
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const STATUS={pending:'待执行',running:'执行中',done:'已完成',failed:'失败'}
+let DATA=null
+function render(){
+  const r=DATA.run
+   // 旧顶栏由统一壳层（app.js）接管，可能已被移除；这里做空值保护。
+  document.title=(r.suite||r.id)+' · 运行详情 · AI 测试平台'
+  if(document.getElementById('title'))document.getElementById('title').textContent=r.suite||r.id
+  if(document.getElementById('sub'))document.getElementById('sub').textContent='Run '+r.id
+  if(window.App&&App.setCrumbs)App.setCrumbs([{label:'首页',href:'/'},{label:'运行记录',href:'/runs.html'},{label:r.suite||r.id}])
+  document.getElementById('head').innerHTML=`<div class="meta"><span class="pill ${esc(r.status)}">${esc(STATUS[r.status]||r.status)}</span>
+    　环境 <code>${esc(r.env||'-')}</code>　开始 ${esc(r.startTime||'-')}　耗时 ${esc(r.duration||'-')}
+    　步骤 ${esc(r.steps||'-')}　通过 ${esc(r.passed||0)}　失败 ${esc(r.failed||0)}<br>
+    用例 ${esc((r.caseIds||[]).length)} 个：${esc((r.caseIds||[]).join(', ')||'-')}${r.notes?'<br>备注：'+esc(r.notes):''}</div>
+    <div class="row"><button class="btn ok" onclick="setStatus('done')">标记完成</button><button class="btn bad" onclick="setStatus('failed')">标记失败</button><button class="btn ghost" onclick="setStatus('running')">设为执行中</button></div>`
+  // report
+  const rb=document.getElementById('reportBox')
+  rb.innerHTML=r.hasReport?`<iframe class="report" src="/report/${encodeURIComponent(r.id)}/"></iframe>`:'<div class="hint">尚无报告。AI 执行完成后会写入 index.html。</div>'
+  // task
+  document.getElementById('taskLink').href='/api/runs/'+encodeURIComponent(r.id)+'/task'
+  if(r.hasTask){fetch('/api/runs/'+encodeURIComponent(r.id)+'/task').then(x=>x.text()).then(t=>{document.getElementById('task').textContent=t})}
+  else document.getElementById('task').textContent='（无 task.md）'
+  // evidence
+  const ev=DATA.evidence||[]
+  document.getElementById('ev').innerHTML=ev.length?ev.map(f=>{
+    const url='/report/'+encodeURIComponent(r.id)+'/'+encodeURIComponent(f.name)
+    if(f.kind==='image')return `<a href="${url}" target="_blank"><img src="${url}"><span class="k">${esc(f.name)}</span></a>`
+    return `<a href="${url}" target="_blank"><div style="height:82px;display:flex;align-items:center;justify-content:center;background:#f2f5f9;border-radius:4px">${f.kind}</div><span class="k">${esc(f.name)}</span></a>`
+  }).join(''):'<div class="hint">暂无可展示证据（截图/录屏/网络/控制台）</div>'
+  // evidence checks
+  document.getElementById('evChecks').innerHTML=ev.length?ev.map(f=>`<label style="display:inline-block;margin-right:10px"><input type="checkbox" value="${esc(f.name)}"> ${esc(f.name)}</label>`).join(''):'（无）'
+  // suggestion + existing diag
+  const s=DATA.suggestion||{}
+  const reasons=(s.reasons||[]).join('；')
+  document.getElementById('sug').innerHTML='建议：<b>'+esc(s.verdict||'unknown')+'</b>（'+esc(s.confidence||'-')+'）'+(reasons?'<br>'+esc(reasons):'')+
+    (s.counts?'<br><span style="color:#98a2b3">证据：接口 '+s.counts.network+' 条 / 控制台 '+s.counts.console+' 条</span>':'')
+  // code analysis
+  const an=DATA.analysis
+  const box=document.getElementById('analysis')
+  if(an&&an.hints&&an.hints.length){
+    box.innerHTML='<div style="margin-bottom:4px">代码定位：</div>'+an.hints.map(h=>'<div>• <b>'+esc(h.kind)+'</b> '+esc(h.file)+':'+esc(h.line)+'　'+esc(h.why)+'</div>').join('')
+  } else if(an){ box.textContent='未定位到相关代码（可检查 data/config.json 的 codeRoots）' }
+  if(DATA.diagnosis){
+    document.getElementById('verdict').value=DATA.diagnosis.verdict||'unknown'
+    document.getElementById('stepIndex').value=DATA.diagnosis.stepIndex||''
+    document.getElementById('note').value=DATA.diagnosis.note||''
+    ;(DATA.diagnosis.evidence||[]).forEach(n=>{const cb=document.querySelector('#evChecks input[value="'+n+'"]');if(cb)cb.checked=true})
+    document.getElementById('diagState').textContent='已保存：'+esc(DATA.diagnosis.verdict)+' @'+esc(DATA.diagnosis.at||'')
+  }
+}
+async function load(){const r=await fetch('/api/runs/'+encodeURIComponent(id));DATA=await r.json();render()}
+async function setStatus(st){await fetch('/api/runs/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st})});load()}
+async function saveDiag(){
+  const evidence=[...document.querySelectorAll('#evChecks input:checked')].map(x=>x.value)
+  const body={verdict:document.getElementById('verdict').value,stepIndex:document.getElementById('stepIndex').value||null,note:document.getElementById('note').value,evidence}
+  const r=await fetch('/api/runs/'+encodeURIComponent(id)+'/diagnosis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  if(!r.ok){alert('保存失败');return}
+  alert('诊断已保存');load()
+}
+async function analyze(){
+  document.getElementById('analysisState').textContent='分析中…'
+  const r=await fetch('/api/runs/'+encodeURIComponent(id)+'/analyze',{method:'POST'})
+  const j=await r.json()
+  document.getElementById('analysisState').textContent=''
+  if(!r.ok){alert(j.error||'分析失败');return}
+  DATA.analysis=j;render()
+}
+if(!id){document.getElementById('head').textContent='缺少 id 参数'}else{load()}
+</script>
+<script src="/app.js" defer></script></body></html>
+
+

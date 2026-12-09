@@ -1,0 +1,13 @@
+{
+  "student": {
+    "student": "",
+    "manager": "",
+    "staff": ""
+  },
+  "teacher": {
+    "teacher": ""
+  },
+  "admin": {
+    "admin": ""
+  }
+}

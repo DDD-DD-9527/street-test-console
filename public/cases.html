@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>用例库 · AI 测试平台</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/app.css">
+<style>
+  /* 用例库：左目录树 + 右用例列表（两级导航 + 用例详情抽屉） */
+  .cases { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1080px) { .cases { grid-template-columns: 1fr; } .tree-panel { position: static !important; } }
+
+  /* --- 目录树 --- */
+  .tree-panel { position: sticky; top: 72px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; }
+  .tree-search { padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .tree-search input { width: 100%; padding: 7px 10px; font-size: 12.5px; }
+  .tree { padding: 8px; overflow: auto; flex: 1; }
+  .tnode { margin-bottom: 1px; }
+  .tmod {
+    display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 600; color: #2b303b; cursor: pointer; user-select: none;
+  }
+  .tmod:hover { background: #f6f7fb; }
+  .tmod .car { width: 12px; color: #a7aebc; transition: transform .15s ease; font-size: 10px; }
+  .tmod .car.closed { transform: rotate(-90deg); }
+  .tmod .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tmod .n { font-size: 10.5px; color: #9aa1ad; font-weight: 700; }
+  .tsub {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 26px; border-radius: 9px;
+    font-size: 12px; color: #4a5160; cursor: pointer; user-select: none;
+  }
+  .tsub:hover { background: #f6f7fb; }
+  .tsub .n { margin-left: auto; font-size: 10.5px; color: #b0b7c3; font-weight: 700; }
+  .tsub.on { background: var(--accent-soft); color: #3f3fb8; font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+  .tsub.on .n { color: #6a6ad8; }
+  .tsub.empty .n { color: #d3d8e0; }
+  .troot { padding: 7px 8px; }
+  .tree-foot { display: flex; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--line); }
+
+  /* --- 列表 --- */
+  .list-panel { min-width: 0; }
+  .list-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  .list-tools .grow { flex: 1; min-width: 6px; }
+  .list-tools select, .list-tools input[type=search] { padding: 6px 9px; font-size: 12.5px; }
+  .list-tools input[type=search] { width: 210px; }
+  .ctx { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .ctx b { color: #1d2230; font-size: 12.5px; }
+  .rows { }
+  .crow {
+    display: grid; grid-template-columns: minmax(0, 1fr) 150px 64px 74px 132px;
+    gap: 10px; align-items: center; padding: 11px 14px; border-bottom: 1px solid #f3f4f8;
+    cursor: pointer; transition: background .12s ease;
+  }
+  .crow:hover { background: #fafbff; }
+  .crow.on { background: var(--accent-soft); }
+  .crow .nm { font-size: 13.5px; font-weight: 600; color: #1d2230; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .de { font-size: 11.5px; color: var(--muted-2); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .dir { font-size: 11.5px; color: #596172; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .stp { font-size: 12px; color: #596172; font-variant-numeric: tabular-nums; }
+  .crow .acts { display: flex; gap: 6px; justify-content: flex-end; opacity: .5; transition: opacity .12s ease; }
+  .crow:hover .acts, .crow.on .acts { opacity: 1; }
+  .crow .acts button { border: 1px solid var(--line-strong); background: #fff; border-radius: 7px; padding: 3px 8px; font-size: 11.5px; cursor: pointer; color: #4a5160; }
+  .crow .acts button:hover { background: #f6f7fb; }
+  .crow .acts button.du { color: #c62828; border-color: #f3d3d6; }
+  .tg { display: inline-block; font-size: 10.5px; background: var(--accent-soft); color: #4a4ac4; border-radius: 6px; padding: 1px 6px; margin-right: 5px; }
+  .empty2 b { color: #6b7280; }
+
+  /* --- 用例编辑弹窗 --- */
+  .mask {
+    position: fixed; inset: 0; z-index: 75; display: none;
+    background: rgba(17, 22, 34, .42); backdrop-filter: blur(4px);
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .mask.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 16px; width: min(760px, 96vw); max-height: 88vh; overflow: auto;
+    padding: 20px 22px; box-shadow: 0 24px 60px rgba(16, 24, 40, .24);
+  }
+  .modal h3 { margin: 0 0 14px; font-size: 15.5px; letter-spacing: -.2px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 8px 10px; font-size: 13px; font-family: inherit; box-sizing: border-box;
+  }
+  .stepRow { display: grid; grid-template-columns: 1.1fr 1fr 1.1fr 30px; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .stepRow input { padding: 7px 9px; font-size: 12.5px; box-sizing: border-box; }
+  .x { cursor: pointer; border: 0; background: #fdecec; color: #c62828; border-radius: 7px; width: 28px; height: 28px; font-size: 14px; }
+  .x:hover { background: #fbdde0; }
+  .modal .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body data-page="cases" data-crumb='[{"label":"用例库","href":"/cases.html"},{"label":"全部用例"}]'>
+
+<div class="topbar"><div><h1>用例库</h1><div class="sub">模块 → 二级模块 → 用例；步骤按“识别目标 / 动作 / 断言”查看与编辑</div></div>
+<div class="nav"><a href="/">← 首页</a><a href="/new-run.html">+ 新建运行</a><a href="/settings.html">模块设置</a></div></div>
+
+<div class="pagewrap">
+  <div class="cases">
+    <!-- 目录树 -->
+    <aside class="panel tree-panel">
+      <div class="panel-head"><span>用例目录</span><span class="sp"></span><span id="treeTotal" style="font-weight:600;color:#9aa1ad"></span></div>
+      <div class="tree-search"><input id="tq" type="search" placeholder="过滤模块 / 二级模块 / 用例…" autocomplete="off"></div>
+      <div class="tree" id="tree"></div>
+      <div class="tree-foot">
+        <button class="mini" id="expandAll">展开全部</button>
+        <button class="mini" id="collapseAll">收起全部</button>
+        <span class="sp" style="flex:1"></span>
+        <a class="mini" href="/settings.html" style="text-decoration:none;line-height:18px">目录设置</a>
+      </div>
+    </aside>
+
+    <!-- 列表 -->
+    <section class="panel list-panel">
+      <div class="list-tools">
+        <div class="chips" id="chips"></div>
+        <span class="grow"></span>
+        <select id="sort" title="排序">
+          <option value="title">按标题</option>
+          <option value="steps">按步骤数</option>
+          <option value="dir">按归属</option>
+        </select>
+        <input id="q" type="search" placeholder="搜标题 / 场景 / 标签" autocomplete="off">
+        <button class="btn primary" id="addBtn">+ 新增用例</button>
+      </div>
+      <div class="ctx" id="ctx"></div>
+      <div class="rows" id="rows"></div>
+      <div class="panel-foot" id="foot"></div>
+    </section>
+  </div>
+</div>
+
+<div class="drawer-mask" id="dmask"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="dhead">
+    <button class="dclose" id="dclose">×</button>
+    <div class="dpath" id="dpath"></div>
+    <h3 id="dtitle"></h3>
+  </div>
+  <div class="dbody" id="dbody"></div>
+  <div class="dfoot" id="dfoot"></div>
+</aside>
+
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script>
+let CASES = [], TAX = { modules: [] };
+const state = { sub: '', q: '', page: 1, sort: 'title', flag: 'all', open: '' };
+const PAGE_SIZE = 20;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+
+function dirOf(subId) {
+  for (const m of TAX.modules || []) for (const s of (m.subs || [])) if (s.id === subId) return { m, s };
+  return null;
+}
+function dirName(subId) { const d = dirOf(subId); return d ? (d.m.name + ' / ' + d.s.name) : '未归类'; }
+function countOf(subId) { return CASES.filter(c => c.subId === subId).length; }
+function countModule(m) { return CASES.filter(c => (m.subs || []).some(s => s.id === c.subId)).length; }
+
+/* ---------- 状态持久化（可分享链接） ---------- */
+function readState() {
+  const q = App.qs();
+  state.sub = q.get('sub') || '';
+  state.q = q.get('q') || '';
+  state.flag = q.get('flag') || 'all';
+  state.sort = q.get('sort') || 'title';
+  state.page = Math.max(1, parseInt(q.get('page') || '1', 10) || 1);
+  state.open = q.get('case') || '';
+}
+function writeState() {
+  App.setQs({ sub: state.sub, q: state.q, flag: state.flag === 'all' ? '' : state.flag, sort: state.sort === 'title' ? '' : state.sort, page: state.page > 1 ? state.page : '', case: state.open });
+}
+
+/* ---------- 目录树 ---------- */
+function collapsedMap() { try { return JSON.parse(localStorage.getItem('cases.mods') || '{}'); } catch (e) { return {}; } }
+function setCollapsed(id, v) { const c = collapsedMap(); c[id] = v; try { localStorage.setItem('cases.mods', JSON.stringify(c)); } catch (e) {} }
+
+function treeMatches(m, s, ql) {
+  if (!ql) return true;
+  if (m.name.toLowerCase().includes(ql)) return true;
+  if ((s.name || '').toLowerCase().includes(ql)) return true;
+  return CASES.some(c => c.subId === s.id && [c.title, c.scenario, (c.tags || []).join(' ')].join(' ').toLowerCase().includes(ql));
+}
+
+function renderTree() {
+  const ql = ($('tq').value || '').trim().toLowerCase();
+  const collapsed = collapsedMap();
+  let html = '<div class="tnode troot"><div class="tsub ' + (state.sub ? '' : 'on') + '" data-sub="" style="padding-left:8px;font-weight:600">' +
+    '<span>全部用例</span><span class="n">' + CASES.length + '</span></div></div>';
+
+  (TAX.modules || []).forEach(m => {
+    const subs = (m.subs || []).filter(s => treeMatches(m, s, ql));
+    if (!subs.length && ql) return;
+    const open = ql ? true : collapsed[m.id] !== true;
+    html += '<div class="tnode">';
+    html += '<div class="tmod" data-mod="' + esc(m.id) + '"><span class="car' + (open ? '' : ' closed') + '">▾</span>' +
+      '<span class="nm">' + esc(m.name) + '</span><span class="n">' + countModule(m) + '</span></div>';
+    if (open) {
+      subs.forEach(s => {
+        const n = countOf(s.id);
+        html += '<div class="tsub ' + (state.sub === s.id ? 'on' : '') + (n ? '' : ' empty') + '" data-sub="' + esc(s.id) + '">' +
+          '<span class="nm" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(s.name) + '</span><span class="n">' + n + '</span></div>';
+      });
+    }
+    html += '</div>';
+  });
+
+  // 未归类（模块删除后的兜底，规模增长时必要）
+  const orphans = CASES.filter(c => !dirOf(c.subId));
+  if (orphans.length) {
+    html += '<div class="tnode"><div class="tsub" style="padding-left:8px;color:#c77b16">未归类<span class="n">' + orphans.length + '</span></div></div>';
+  }
+  $('tree').innerHTML = html;
+  $('treeTotal').textContent = CASES.length + ' 条';
+
+  $('tree').querySelectorAll('.tmod').forEach(el => el.addEventListener('click', () => {
+    const id = el.dataset.mod;
+    setCollapsed(id, collapsedMap()[id] !== true);
+    renderTree();
+  }));
+  $('tree').querySelectorAll('.tsub[data-sub]').forEach(el => el.addEventListener('click', () => {
+    pick(el.dataset.sub);
+  }));
+}
+
+/* ---------- 过滤 / 列表 ---------- */
+function scopeCases() {
+  const ql = (state.q || '').toLowerCase();
+  let rows = CASES.slice();
+  if (state.sub) rows = rows.filter(c => c.subId === state.sub);
+  if (state.flag === 'on') rows = rows.filter(c => c.enabled !== false);
+  if (state.flag === 'off') rows = rows.filter(c => c.enabled === false);
+  if (state.flag === 'orphan') rows = rows.filter(c => !dirOf(c.subId));
+  if (ql) rows = rows.filter(c => [c.title, c.scenario, (c.tags || []).join(' '), dirName(c.subId)].join(' ').toLowerCase().includes(ql));
+  const s = state.sort;
+  rows.sort((a, b) => s === 'steps' ? ((b.steps || []).length - (a.steps || []).length)
+    : s === 'dir' ? dirName(a.subId).localeCompare(dirName(b.subId), 'zh') || String(a.title).localeCompare(String(b.title), 'zh')
+    : String(a.title).localeCompare(String(b.title), 'zh'));
+  return rows;
+}
+
+function renderChips(rows, total) {
+  const on = CASES.filter(c => c.enabled !== false).length;
+  const off = CASES.length - on;
+  const orph = CASES.filter(c => !dirOf(c.subId)).length;
+  const items = [
+    { k: 'all', label: '全部', n: CASES.length },
+    { k: 'on', label: '已启用', n: on },
+    { k: 'off', label: '已停用', n: off }
+  ];
+  if (orph) items.push({ k: 'orphan', label: '未归类', n: orph });
+  $('chips').innerHTML = items.map(i => '<button class="chip ' + (state.flag === i.k ? 'on' : '') + '" data-flag="' + i.k + '">' + i.label + '<span class="n">' + i.n + '</span></button>').join('');
+  $('chips').querySelectorAll('[data-flag]').forEach(el => el.addEventListener('click', () => {
+    state.flag = el.dataset.flag; state.page = 1; writeState(); renderList(); renderChips();
+  }));
+}
+
+function renderCtx(rows) {
+  const d = state.sub ? dirOf(state.sub) : null;
+  const bits = ['<a href="/cases.html" style="color:inherit;text-decoration:none">用例库</a>', '<span style="color:#c9ced8">/</span>'];
+  if (d) {
+    bits.push('<span>' + esc(d.m.name) + '</span><span style="color:#c9ced8">/</span><b>' + esc(d.s.name) + '</b>');
+    bits.push('<button class="mini" data-clear="1" style="margin-left:4px">清除筛选</button>');
+  } else {
+    bits.push('<b>全部用例</b>');
+  }
+  bits.push('<span style="margin-left:auto">' + (state.q ? '匹配 “' + esc(state.q) + '” · ' : '') + '共 ' + rows.length + ' 条</span>');
+  $('ctx').innerHTML = bits.join('');
+  const clr = $('ctx').querySelector('[data-clear]');
+  if (clr) clr.addEventListener('click', () => pick(''));
+  App.setCrumbs([{ label: '首页', href: '/' }, { label: '用例库', href: '/cases.html' }]
+    .concat(d ? [{ label: d.m.name }, { label: d.s.name }] : [{ label: '全部用例' }]));
+}
+
+function renderList() {
+  const rows = scopeCases();
+  renderChips(rows);
+  renderCtx(rows);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  if (state.page > pages) state.page = pages;
+  const slice = rows.slice((state.page - 1) * PAGE_SIZE, state.page * PAGE_SIZE);
+
+  if (!rows.length) {
+    $('rows').innerHTML = '<div class="empty2">' + (state.q ? '没有匹配的用例，试试清空搜索' : '该目录下暂无用例') +
+      '<br><button class="btn ghost" style="margin-top:10px" id="emptyAdd">+ 在此目录新建用例</button></div>';
+    const ea = $('emptyAdd'); if (ea) ea.addEventListener('click', () => openEditor(null));
+    $('foot').textContent = '';
+    return;
+  }
+
+  $('rows').innerHTML = slice.map(c => {
+    const steps = (c.steps || []).length;
+    const tags = (c.tags || []).slice(0, 3).map(t => '<span class="tg">' + esc(t) + '</span>').join('');
+    return '<div class="crow ' + (state.open === c.id ? 'on' : '') + '" data-case="' + esc(c.id) + '">' +
+      '<div><div class="nm">' + esc(c.title) + '</div><div class="de">' + (tags || '') + esc(c.scenario || '暂无场景说明') + '</div></div>' +
+      '<div class="dir">' + esc(dirName(c.subId)) + '</div>' +
+      '<div class="stp">' + steps + ' 步</div>' +
+      '<div>' + (c.enabled !== false ? '<span class="badge ok"><span class="d"></span>启用</span>' : '<span class="badge mute"><span class="d"></span>停用</span>') + '</div>' +
+      '<div class="acts"><button data-act="edit">编辑</button><button data-act="run">跑</button><button class="du" data-act="del">删</button></div>' +
+      '</div>';
+  }).join('');
+
+  $('rows').querySelectorAll('.crow').forEach(el => {
+    el.addEventListener('click', ev => {
+      const act = ev.target.closest('[data-act]');
+      const id = el.dataset.case;
+      if (act) {
+        ev.stopPropagation();
+        if (act.dataset.act === 'edit') return openEditor(id);
+        if (act.dataset.act === 'del') return del(id);
+        if (act.dataset.act === 'run') return location.href = '/new-run.html?case=' + encodeURIComponent(id);
+      }
+      openDrawer(id);
+    });
+  });
+
+  $('foot').innerHTML = '<div class="pager" style="padding:0">' +
+    '<span class="info">第 ' + state.page + ' / ' + pages + ' 页 · 每页 ' + PAGE_SIZE + ' 条</span>' +
+    '<button data-p="prev" ' + (state.page <= 1 ? 'disabled' : '') + '>上一页</button>' +
+    pageBtns(pages) +
+    '<button data-p="next" ' + (state.page >= pages ? 'disabled' : '') + '>下一页</button></div>';
+  $('foot').querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+    const p = b.dataset.p;
+    state.page = p === 'prev' ? state.page - 1 : p === 'next' ? state.page + 1 : parseInt(p, 10);
+    writeState(); renderList();
+  }));
+}
+
+function pageBtns(pages) {
+  const cur = state.page, out = [];
+  let from = Math.max(1, cur - 2), to = Math.min(pages, from + 4);
+  from = Math.max(1, to - 4);
+  for (let i = from; i <= to; i++) out.push('<button data-p="' + i + '" class="' + (i === cur ? 'on' : '') + '">' + i + '</button>');
+  return out.join('');
+}
+
+/* ---------- 用例详情抽屉 ---------- */
+function openDrawer(id) {
+  const c = CASES.find(x => x.id === id);
+  if (!c) return;
+  state.open = id; writeState(); renderList();
+  $('dpath').textContent = dirName(c.subId) + ' · ' + (c.steps || []).length + ' 个步骤';
+  $('dtitle').textContent = c.title;
+  let h = '<div class="dsec"><h4>场景</h4><div class="dtext">' + esc(c.scenario || '暂无场景说明') + '</div></div>';
+  h += '<div class="dsec"><h4>标签</h4><div>' + ((c.tags || []).length ? (c.tags || []).map(t => '<span class="tg">' + esc(t) + '</span>').join('') : '<span class="dtext" style="color:#9aa1ad">无</span>') + '</div></div>';
+  h += '<div class="dsec"><h4>步骤（识别目标 → 动作 → 断言）</h4><div class="steps2">' +
+    ((c.steps || []).length ? (c.steps || []).map(s => '<div class="s"><b>识别</b> ' + esc(s.target) + '<br><b>动作</b> ' + esc(s.action) + '<br><b>断言</b> ' + esc(s.assert) + '</div>').join('') : '<div class="dtext" style="color:#9aa1ad">暂无步骤，编辑后补全</div>') +
+    '</div></div>';
+  h += '<div class="dsec"><h4>状态</h4><div class="dtext">' + (c.enabled !== false ? '已启用，可被「新建运行」勾选' : '已停用，不会出现在新建运行的选单中') + '</div></div>';
+  $('dbody').innerHTML = h;
+  $('dfoot').innerHTML = '<button class="btn ghost" id="dToggle">' + (c.enabled !== false ? '停用' : '启用') + '</button>' +
+    '<button class="btn primary" id="dEdit">编辑用例</button>';
+  $('dToggle').onclick = () => toggle(c.id, c.enabled === false);
+  $('dEdit').onclick = () => { closeDrawer(); openEditor(c.id); };
+  $('drawer').classList.add('show'); $('dmask').classList.add('show');
+  $('drawer').setAttribute('aria-hidden', 'false');
+}
+function closeDrawer() {
+  $('drawer').classList.remove('show'); $('dmask').classList.remove('show');
+  $('drawer').setAttribute('aria-hidden', 'true');
+  state.open = ''; writeState(); renderList();
+}
+
+/* ---------- 编辑 ---------- */
+let editing = null;
+function subOptions(sel) {
+  let h = '';
+  (TAX.modules || []).forEach(m => (m.subs || []).forEach(s => {
+    h += '<option value="' + esc(s.id) + '" data-m="' + esc(m.id) + '" ' + (s.id === sel ? 'selected' : '') + '>' + esc(m.name) + ' / ' + esc(s.name) + '</option>';
+  }));
+  return h;
+}
+function openEditor(id) {
+  editing = id ? CASES.find(c => c.id === id) : null;
+  const fallbackSub = state.sub || ((TAX.modules[0] || {}).subs || [{}])[0].id || '';
+  const c = editing || { title: '', scenario: '', tags: [], steps: [], subId: fallbackSub, enabled: true };
+  $('modal').innerHTML = '<h3>' + (editing ? '编辑用例' : '新增用例') + '</h3>' +
+    '<div class="field"><label>标题</label><input id="e-title" value="' + esc(c.title) + '"></div>' +
+    '<div class="field"><label>所属二级模块</label><select id="e-sub">' + subOptions(c.subId) + '</select></div>' +
+    '<div class="field"><label>场景说明</label><textarea id="e-sc" rows="2">' + esc(c.scenario || '') + '</textarea></div>' +
+    '<div class="field"><label>标签（逗号分隔）</label><input id="e-tags" value="' + esc((c.tags || []).join(',')) + '"></div>' +
+    '<div class="field"><label>步骤（识别目标 / 动作 / 断言）</label><div id="e-steps"></div><button class="btn ghost" id="addStep">+ 添加步骤</button></div>' +
+    '<div class="hd" style="justify-content:flex-end;margin-top:10px"><button class="btn ghost" id="eCancel">取消</button><button class="btn primary" id="eSave">保存</button></div>';
+  (c.steps || []).forEach(s => addStep(s));
+  $('addStep').onclick = () => addStep();
+  $('eCancel').onclick = () => closeEditor();
+  $('eSave').onclick = () => save();
+  $('mask').classList.add('show');
+}
+function addStep(s) {
+  s = s || { target: '', action: '', assert: '' };
+  const d = document.createElement('div'); d.className = 'stepRow';
+  d.innerHTML = '<input placeholder="识别目标" value="' + esc(s.target) + '"><input placeholder="动作" value="' + esc(s.action) + '"><input placeholder="断言" value="' + esc(s.assert) + '"><button class="x">×</button>';
+  d.querySelector('.x').onclick = () => d.remove();
+  $('e-steps').appendChild(d);
+}
+function closeEditor() { $('mask').classList.remove('show'); }
+async function save() {
+  const sub = $('e-sub');
+  if (!sub || !sub.value) { alert('请先在「模块与目录」里创建二级模块'); return; }
+  const m = sub.options[sub.selectedIndex].dataset.m;
+  const steps = [...document.querySelectorAll('#e-steps .stepRow')].map(r => {
+    const i = r.querySelectorAll('input'); return { target: i[0].value, action: i[1].value, assert: i[2].value };
+  }).filter(s => s.target || s.action || s.assert);
+  const body = {
+    title: $('e-title').value.trim(), scenario: $('e-sc').value,
+    tags: $('e-tags').value.split(',').map(s => s.trim()).filter(Boolean),
+    moduleId: m, subId: sub.value, steps, enabled: editing ? editing.enabled !== false : true
+  };
+  if (!body.title) { alert('请填写标题'); return; }
+  const url = editing ? '/api/cases/' + encodeURIComponent(editing.id) : '/api/cases';
+  const r = await fetch(url, { method: editing ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { alert('保存失败'); return; }
+  closeEditor(); await load();
+}
+
+/* ---------- 动作 ---------- */
+function pick(subId) {
+  state.sub = subId || ''; state.page = 1; state.open = '';
+  writeState(); renderTree(); renderList();
+}
+async function toggle(id, val) {
+  await fetch('/api/cases/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: val }) });
+  await load();
+  if (state.open === id) openDrawer(id);
+}
+async function del(id) {
+  if (!confirm('删除该用例？删除后不可恢复。')) return;
+  await fetch('/api/cases/' + encodeURIComponent(id), { method: 'DELETE' });
+  if (state.open === id) state.open = '';
+  await load();
+}
+
+/* ---------- 载入 ---------- */
+async function load() {
+  try {
+    const [c, t] = await Promise.all([fetch('/api/cases').then(r => r.json()), fetch('/api/taxonomy').then(r => r.json())]);
+    CASES = c.cases || []; TAX = t || { modules: [] };
+  } catch (e) {
+    $('rows').innerHTML = '<div class="empty2">接口不可用：' + esc(e.message) + '<br>请确认本地服务 18090 已启动</div>';
+    return;
+  }
+  renderTree(); renderList();
+  if (state.open) openDrawer(state.open);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  readState();
+  $('sort').value = state.sort;
+  $('q').value = state.q;
+  $('sort').addEventListener('change', () => { state.sort = $('sort').value; state.page = 1; writeState(); renderList(); });
+  let t = null;
+  $('q').addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { state.q = $('q').value.trim(); state.page = 1; writeState(); renderList(); }, 160);
+  });
+  $('tq').addEventListener('input', renderTree);
+  $('expandAll').addEventListener('click', () => { try { localStorage.setItem('cases.mods', '{}') } catch (e) {} renderTree(); });
+  $('collapseAll').addEventListener('click', () => {
+    const c = {}; (TAX.modules || []).forEach(m => c[m.id] = true);
+    try { localStorage.setItem('cases.mods', JSON.stringify(c)) } catch (e) {}
+    renderTree();
+  });
+  $('addBtn').addEventListener('click', () => openEditor(null));
+  $('dmask').addEventListener('click', closeDrawer);
+  $('dclose').addEventListener('click', closeDrawer);
+  $('mask').addEventListener('click', e => { if (e.target.id === 'mask') closeEditor(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDrawer(); closeEditor(); } });
+  load();
+});
+</script>
+<script src="/app.js" defer></script>
+</body>
+</html>

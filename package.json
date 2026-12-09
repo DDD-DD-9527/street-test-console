@@ -1,0 +1,11 @@
+{
+  "name": "street-test-console",
+  "version": "1.0.0",
+  "private": true,
+  "description": "街区体验 自动化测试报告台（Airtest 风格报告 + 真实录屏）",
+  "scripts": {
+    "start": "node server.js",
+    "report": "python tools/build_report.py",
+    "record": "node tools/record_playwright.mjs"
+  }
+}

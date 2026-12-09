@@ -1,0 +1,55 @@
+[
+  {
+    "id": "c-verify-student",
+    "title": "核销主流程（学生购买→员工核销）",
+    "scenario": "学生购买商品生成待核销订单，员工在订单核销页完成核销，订单变已核销",
+    "tags": ["核销", "学生端", "员工"],
+    "enabled": true,
+    "moduleId": "m-street",
+    "subId": "s-verify",
+    "steps": [
+      { "target": "场馆页商品「摇摇乐」", "action": "点击购买", "assert": "进入确认页" },
+      { "target": "确认页「提交订单」", "action": "提交", "assert": "出现下单成功" },
+      { "target": "员工端「订单核销」列表", "action": "点击核销", "assert": "提示核销成功、列表减少" },
+      { "target": "学生「我的订单」", "action": "查看", "assert": "状态=已核销" }
+    ]
+  },
+  {
+    "id": "c-teacher-verify",
+    "title": "教师端核销（跨端）",
+    "scenario": "学生下单后，教师在教师端核销同一笔订单",
+    "tags": ["核销", "教师端"],
+    "enabled": true,
+    "moduleId": "m-street",
+    "subId": "s-teacher",
+    "steps": [
+      { "target": "教师端核销页", "action": "查找待核销订单", "assert": "订单出现在列表" },
+      { "target": "订单「核销」按钮", "action": "点击", "assert": "待核销列表减少/提示成功" }
+    ]
+  },
+  {
+    "id": "c-closed-venue",
+    "title": "闭馆拦截（负向）",
+    "scenario": "闭馆场馆提交购买应被拦截",
+    "tags": ["负向", "学生端"],
+    "enabled": true,
+    "moduleId": "m-street",
+    "subId": "s-permission",
+    "steps": [
+      { "target": "闭馆场馆商品", "action": "点击购买并提交", "assert": "提示“不在场馆开放时间”" }
+    ]
+  },
+  {
+    "id": "c-admin-venue",
+    "title": "后台场馆管理冒烟",
+    "scenario": "后台街区体验：场馆列表/详情/编辑（营业时间、指导老师）可用",
+    "tags": ["后台端", "冒烟"],
+    "enabled": true,
+    "moduleId": "m-street",
+    "subId": "s-admin",
+    "steps": [
+      { "target": "后台「场馆管理」", "action": "打开列表", "assert": "列表与筛选正常" },
+      { "target": "场馆「编辑」", "action": "查看营业时间/指导老师", "assert": "表单可编辑" }
+    ]
+  }
+]
