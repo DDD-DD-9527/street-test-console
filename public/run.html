@@ -3,133 +3,353 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>运行详情 · AI 测试平台</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#1f2937;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
-.topbar{background:#1f2d3d;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.topbar h1{margin:0;font-size:17px}.topbar .sub{color:#9fb3c8;font-size:12px;margin-top:3px}
-.nav a{color:#dbe6f0;text-decoration:none;font-size:13px;background:#2a3f55;border:1px solid #3a5069;border-radius:7px;padding:7px 12px;margin-left:8px}
-.wrap{max-width:1280px;margin:18px auto;padding:0 16px 44px}
-.card{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:16px 18px;margin-bottom:12px}
-.meta{color:#667085;font-size:13px;line-height:1.9}.meta code{background:#f2f5f9;padding:1px 6px;border-radius:5px}
-.pill{color:#fff;font-size:11px;padding:2px 10px;border-radius:10px;font-weight:600;background:#2e7d32}
-.pill.pending{background:#c77700}.pill.running{background:#1976d2}.pill.failed{background:#c62828}
-.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
-@media(max-width:1000px){.grid{grid-template-columns:1fr}}
-h3{margin:0 0 10px;font-size:14px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
-.row label{font-size:12.5px;color:#475467;display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px}
-select,input,textarea{padding:8px 10px;border:1px solid #d5dbe3;border-radius:8px;font-size:13px;font-family:inherit}
-textarea{width:100%;min-height:70px}
-.btn{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;font-size:12.5px;font-weight:600;text-decoration:none;display:inline-block;text-align:center}
-.btn.primary{background:#ae3e3d;color:#fff}.btn.ghost{background:#f2f5f9;color:#344054}.btn.ok{background:#e8f5e9;color:#2e7d32}.btn.bad{background:#fdecec;color:#c62828}
-.ev{display:flex;gap:8px;flex-wrap:wrap}
-.ev a{display:block;border:1px solid #e6ebf2;border-radius:8px;padding:6px;text-decoration:none;color:#344054;font-size:11.5px;width:132px}
-.ev img{width:100%;height:82px;object-fit:cover;border-radius:4px;display:block;margin-bottom:4px}
-.ev .k{color:#98a2b3;font-size:10.5px}
-iframe.report{width:100%;height:620px;border:1px solid #e6ebf2;border-radius:8px;background:#0b1622}
-.hint{color:#8a94a6;font-size:12px;line-height:1.6}
-.sug{background:#fff7e6;border:1px solid #ffe0a3;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#8a5a00;margin-bottom:10px}
-pre.task{background:#0f2033;color:#c7d2de;border-radius:8px;padding:12px;font-size:12px;max-height:260px;overflow:auto;white-space:pre-wrap}
-</style>
 <link rel="stylesheet" href="/ui.css">
-<link rel="stylesheet" href="/app.css"></head><body data-page="runs" data-crumb='[{"label":"运行记录","href":"/runs.html"},{"label":"运行详情"}]'>
-<div class="topbar"><div><h1 id="title">运行详情</h1><div class="sub" id="sub"></div></div>
-<div class="nav"><a href="/">← 首页</a><a href="/new-run.html">+ 新建运行</a></div></div>
-<div class="wrap">
-  <div class="card" id="head"></div>
-  <div class="grid">
-    <div>
-      <div class="card"><h3>测试报告</h3><div id="reportBox" class="hint">--</div></div>
-      <div class="card"><h3>任务说明（给 AI 执行）</h3><div class="row"><a class="btn ghost" id="taskLink" href="#" target="_blank">打开 task.md</a></div><pre class="task" id="task">--</pre></div>
-    </div>
-    <div>
-      <div class="card"><h3>问题诊断</h3>
-        <div class="sug" id="sug">--</div>
-        <div class="row"><button class="btn ghost" onclick="analyze()">分析代码</button><span class="hint" id="analysisState"></span></div>
-        <div id="analysis" class="hint" style="margin:6px 0 10px"></div>
-        <div class="row"><label>归因<select id="verdict">
-          <option value="frontend">前端</option><option value="backend">后端</option><option value="data">数据</option><option value="env">环境/配置</option><option value="case">用例问题</option><option value="unknown">待定</option>
-        </select></label><label>步骤序号<input id="stepIndex" type="number" min="1" placeholder="如 3"></label></div>
-        <div class="row"><label style="flex:1">说明 / 证据描述<textarea id="note" placeholder="如：核销接口返回 500；前端无报错"></textarea></label></div>
-        <div class="hint" style="margin-top:6px">关联证据（可多选）</div>
-        <div id="evChecks" class="hint"></div>
-        <div class="row"><button class="btn primary" onclick="saveDiag()">保存诊断</button><span class="hint" id="diagState"></span></div>
+<link rel="stylesheet" href="/app.css">
+<style>
+  /* ---------- 运行详情 ---------- */
+  .runpage { display: grid; gap: 14px; }
+
+  /* 摘要头 */
+  .runhead { padding: 16px 18px; }
+  .runhead .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .runhead h2 { margin: 0; font-size: 17px; letter-spacing: -.3px; color: var(--text); }
+  .runhead .rid { font-size: 11.5px; color: var(--muted-2); background: #f4f5f8; border-radius: 7px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+  .runhead .facts { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .runhead .fact { min-width: 64px; }
+  .runhead .fact b { display: block; font-size: 15px; letter-spacing: -.2px; }
+  .runhead .fact span { font-size: 11px; color: var(--muted-2); }
+  .runhead .fact.ok b { color: var(--ok); }
+  .runhead .fact.bad b { color: var(--bad); }
+  .runhead .notes { margin-top: 12px; font-size: 12px; line-height: 1.7; color: #5b6472; background: #fafbfd; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .runhead .metaline { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 9px; font-size: 12px; color: #5b6472; }
+  .runhead .metaline span b { font-weight: 600; color: #333a47; }
+  .runhead .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .runhead .acts .sp { flex: 1; }
+
+  /* 两栏：报告为主，诊断常驻右侧 */
+  .runbody { display: grid; grid-template-columns: minmax(0, 1fr) 384px; gap: 14px; align-items: start; }
+  @media (max-width: 1180px) { .runbody { grid-template-columns: 1fr; } .diagcol { position: static !important; max-height: none !important; } }
+
+  .report-card { padding: 0; overflow: hidden; }
+  .report-card .rhead { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+  .report-card .rhead b { font-size: 13px; }
+  .report-card .rhead .meta { font-size: 11.5px; color: var(--muted-2); }
+  .report-card .rhead .sp { flex: 1; }
+  .report-frame { width: 100%; height: clamp(520px, calc(100vh - 350px), 940px); border: 0; display: block; background: #0b1622; }
+  .report-empty { padding: 48px 20px; text-align: center; color: var(--muted-2); font-size: 12.5px; line-height: 1.9; }
+
+  /* 证据 */
+  .evgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; padding: 14px; }
+  .evcard { display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; text-decoration: none; color: #3f4653; background: #fff; transition: border-color .14s ease, box-shadow .14s ease, transform .14s ease; }
+  .evcard:hover { border-color: #d7dae2; box-shadow: 0 6px 16px rgba(16,24,40,.08); transform: translateY(-1px); }
+  .evcard .thumb { height: 96px; background: #f5f6fa center/cover no-repeat; border-bottom: 1px solid var(--line); }
+  .evcard .file { height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #fafbfd; border-bottom: 1px solid var(--line); }
+  .evcard .file .ext { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: #6a6f7d; background: #eef0f5; border-radius: 6px; padding: 3px 8px; text-transform: uppercase; }
+  .evcard .file .kb { font-size: 10.5px; color: var(--muted-2); }
+  .evcard .nm { display: block; padding: 8px 9px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 任务说明 */
+  .task-card .thead { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; }
+  .task-card .thead b { font-size: 13px; }
+  .task-card .thead .sp { flex: 1; }
+  .task-card .thead .car { color: var(--muted-2); font-size: 11px; transition: transform .16s ease; }
+  .task-card.collapsed .thead .car { transform: rotate(-90deg); }
+  .task-card .tbody { padding: 14px; }
+  .task-card.collapsed .tbody { display: none; }
+  pre.task { margin: 0; background: #0f2033; color: #c7d2de; border-radius: 10px; padding: 13px; font-size: 12px; line-height: 1.65; max-height: 320px; overflow: auto; white-space: pre-wrap; }
+  pre.task.muted { background: #f6f7fb; color: var(--muted-2); border: 1px dashed var(--line-strong); }
+
+  /* 诊断侧栏 */
+  .diagcol { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; display: grid; gap: 12px; }
+  .diag .sec { margin-bottom: 14px; }
+  .diag .sec:last-child { margin-bottom: 0; }
+  .diag .lbl { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted-2); margin-bottom: 6px; }
+  .sug { border-radius: 10px; padding: 10px 11px; font-size: 12px; line-height: 1.7; border: 1px solid var(--line); background: #fafbfd; color: #3f4653; }
+  .sug .v { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+  .sug .conf { font-size: 10.5px; font-weight: 600; color: var(--muted-2); }
+  .sug .why { margin-top: 6px; color: #5b6472; }
+  .sug .cnt { margin-top: 6px; font-size: 11px; color: var(--muted-2); }
+  .sug.v-frontend { background: var(--accent-soft); border-color: #dcdfff; }
+  .sug.v-backend { background: var(--bad-soft); border-color: #f6d6dc; }
+  .sug.v-data { background: var(--warn-soft); border-color: #f3e0be; }
+  .sug.v-env { background: #f2f4f8; border-color: #e3e6ec; }
+  .sug.v-case { background: var(--warn-soft); border-color: #f3e0be; }
+  .sug.v-unknown { background: #f7f8fb; border-color: var(--line); }
+
+  .diag select, .diag input, .diag textarea { width: 100%; padding: 7px 9px; font-size: 12.5px; font-family: inherit; box-sizing: border-box; }
+  .diag textarea { min-height: 76px; resize: vertical; }
+  .diag .two { display: grid; grid-template-columns: 1fr 96px; gap: 8px; }
+  .evchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .evchips label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 11.5px; color: #4a5160; cursor: pointer; }
+  .evchips label:hover { border-color: #d7dae2; background: #fafbff; }
+  .evchips input { width: auto; padding: 0; margin: 0; }
+  .diag .save { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .diag .save .state { font-size: 11.5px; color: var(--muted-2); }
+  .analysis { font-size: 11.5px; line-height: 1.7; color: #4a5160; margin-top: 8px; }
+  .analysis .hit { padding: 4px 0; border-top: 1px dashed var(--line); }
+  .analysis .hit:first-child { border-top: 0; }
+  .analysis code { background: #f2f4f8; border-radius: 5px; padding: 1px 5px; font-size: 11px; }
+</style>
+</head>
+<body data-page="runs" data-crumb='[{"label":"运行记录","href":"/runs.html"},{"label":"运行详情"}]'>
+
+<div class="topbar"><div><h1 id="title">运行详情</h1><div class="sub" id="sub"></div></div></div>
+
+<div class="pagewrap tight">
+  <div class="runpage">
+    <!-- 摘要 -->
+    <section class="panel runhead" id="head"></section>
+
+    <div class="runbody">
+      <!-- 左：报告 / 证据 / 任务 -->
+      <div style="display:grid; gap:14px; min-width:0">
+        <section class="panel report-card">
+          <div class="rhead">
+            <b>测试报告</b>
+            <span class="meta" id="reportMeta"></span>
+            <span class="sp"></span>
+            <a class="mini" id="openReport" href="#" target="_blank">新窗口打开</a>
+            <button class="mini" id="reloadReport">刷新</button>
+          </div>
+          <div id="reportBox"><div class="report-empty">加载中…</div></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><span>证据文件</span><span class="sp"></span><span id="evCount" style="font-weight:600;color:var(--muted-2);font-size:11.5px"></span></div>
+          <div class="evgrid" id="ev"><div class="empty2">加载中…</div></div>
+        </section>
+
+        <section class="panel task-card collapsed" id="taskCard">
+          <div class="thead" id="taskToggle">
+            <b>任务说明（给 AI 执行）</b>
+            <span class="sp"></span>
+            <a class="mini" id="taskLink" href="#" target="_blank">打开 task.md</a>
+            <span class="car">▾</span>
+          </div>
+          <div class="tbody"><pre class="task" id="task">--</pre></div>
+        </section>
       </div>
-      <div class="card"><h3>证据文件</h3><div class="ev" id="ev">--</div></div>
+
+      <!-- 右：诊断 -->
+      <aside class="diagcol">
+        <section class="panel diag" style="padding:14px">
+          <div class="panel-head" style="padding:0 0 10px;border:0"><span>问题诊断</span></div>
+
+          <div class="sec">
+            <div class="lbl">系统建议（按证据规则）</div>
+            <div class="sug" id="sug">--</div>
+          </div>
+
+          <div class="sec">
+            <div class="lbl">代码定位</div>
+            <button class="mini" onclick="analyze()">分析代码</button><span class="state" id="analysisState" style="font-size:11.5px;color:var(--muted-2);margin-left:8px"></span>
+            <div class="analysis" id="analysis"></div>
+          </div>
+
+          <div class="sec">
+            <div class="lbl">人工归因</div>
+            <div class="two">
+              <select id="verdict">
+                <option value="frontend">前端</option><option value="backend">后端</option><option value="data">数据</option>
+                <option value="env">环境/配置</option><option value="case">用例问题</option><option value="unknown">待定</option>
+              </select>
+              <input id="stepIndex" type="number" min="1" placeholder="步骤序号">
+            </div>
+          </div>
+
+          <div class="sec">
+            <div class="lbl">说明 / 证据描述</div>
+            <textarea id="note" placeholder="如：核销接口返回 500；前端无报错"></textarea>
+          </div>
+
+          <div class="sec">
+            <div class="lbl">关联证据（可多选）</div>
+            <div class="evchips" id="evChecks"></div>
+          </div>
+
+          <div class="save">
+            <button class="btn primary" onclick="saveDiag()">保存诊断</button>
+            <span class="state" id="diagState"></span>
+          </div>
+        </section>
+
+        <section class="panel diag" style="padding:14px">
+          <div class="panel-head" style="padding:0 0 10px;border:0"><span>状态</span></div>
+          <div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn ok" onclick="setStatus('done')">标记完成</button>
+            <button class="btn bad" onclick="setStatus('failed')">标记失败</button>
+            <button class="btn ghost" onclick="setStatus('running')">设为执行中</button>
+          </div>
+        </section>
+      </aside>
     </div>
   </div>
 </div>
+
 <script>
-const id=new URLSearchParams(location.search).get('id')
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-const STATUS={pending:'待执行',running:'执行中',done:'已完成',failed:'失败'}
-let DATA=null
-function render(){
-  const r=DATA.run
-   // 旧顶栏由统一壳层（app.js）接管，可能已被移除；这里做空值保护。
-  document.title=(r.suite||r.id)+' · 运行详情 · AI 测试平台'
-  if(document.getElementById('title'))document.getElementById('title').textContent=r.suite||r.id
-  if(document.getElementById('sub'))document.getElementById('sub').textContent='Run '+r.id
-  if(window.App&&App.setCrumbs)App.setCrumbs([{label:'首页',href:'/'},{label:'运行记录',href:'/runs.html'},{label:r.suite||r.id}])
-  document.getElementById('head').innerHTML=`<div class="meta"><span class="pill ${esc(r.status)}">${esc(STATUS[r.status]||r.status)}</span>
-    　环境 <code>${esc(r.env||'-')}</code>　开始 ${esc(r.startTime||'-')}　耗时 ${esc(r.duration||'-')}
-    　步骤 ${esc(r.steps||'-')}　通过 ${esc(r.passed||0)}　失败 ${esc(r.failed||0)}<br>
-    用例 ${esc((r.caseIds||[]).length)} 个：${esc((r.caseIds||[]).join(', ')||'-')}${r.notes?'<br>备注：'+esc(r.notes):''}</div>
-    <div class="row"><button class="btn ok" onclick="setStatus('done')">标记完成</button><button class="btn bad" onclick="setStatus('failed')">标记失败</button><button class="btn ghost" onclick="setStatus('running')">设为执行中</button></div>`
-  // report
-  const rb=document.getElementById('reportBox')
-  rb.innerHTML=r.hasReport?`<iframe class="report" src="/report/${encodeURIComponent(r.id)}/"></iframe>`:'<div class="hint">尚无报告。AI 执行完成后会写入 index.html。</div>'
-  // task
-  document.getElementById('taskLink').href='/api/runs/'+encodeURIComponent(r.id)+'/task'
-  if(r.hasTask){fetch('/api/runs/'+encodeURIComponent(r.id)+'/task').then(x=>x.text()).then(t=>{document.getElementById('task').textContent=t})}
-  else document.getElementById('task').textContent='（无 task.md）'
-  // evidence
-  const ev=DATA.evidence||[]
-  document.getElementById('ev').innerHTML=ev.length?ev.map(f=>{
-    const url='/report/'+encodeURIComponent(r.id)+'/'+encodeURIComponent(f.name)
-    if(f.kind==='image')return `<a href="${url}" target="_blank"><img src="${url}"><span class="k">${esc(f.name)}</span></a>`
-    return `<a href="${url}" target="_blank"><div style="height:82px;display:flex;align-items:center;justify-content:center;background:#f2f5f9;border-radius:4px">${f.kind}</div><span class="k">${esc(f.name)}</span></a>`
-  }).join(''):'<div class="hint">暂无可展示证据（截图/录屏/网络/控制台）</div>'
-  // evidence checks
-  document.getElementById('evChecks').innerHTML=ev.length?ev.map(f=>`<label style="display:inline-block;margin-right:10px"><input type="checkbox" value="${esc(f.name)}"> ${esc(f.name)}</label>`).join(''):'（无）'
-  // suggestion + existing diag
-  const s=DATA.suggestion||{}
-  const reasons=(s.reasons||[]).join('；')
-  document.getElementById('sug').innerHTML='建议：<b>'+esc(s.verdict||'unknown')+'</b>（'+esc(s.confidence||'-')+'）'+(reasons?'<br>'+esc(reasons):'')+
-    (s.counts?'<br><span style="color:#98a2b3">证据：接口 '+s.counts.network+' 条 / 控制台 '+s.counts.console+' 条</span>':'')
-  // code analysis
-  const an=DATA.analysis
-  const box=document.getElementById('analysis')
-  if(an&&an.hints&&an.hints.length){
-    box.innerHTML='<div style="margin-bottom:4px">代码定位：</div>'+an.hints.map(h=>'<div>• <b>'+esc(h.kind)+'</b> '+esc(h.file)+':'+esc(h.line)+'　'+esc(h.why)+'</div>').join('')
-  } else if(an){ box.textContent='未定位到相关代码（可检查 data/config.json 的 codeRoots）' }
-  if(DATA.diagnosis){
-    document.getElementById('verdict').value=DATA.diagnosis.verdict||'unknown'
-    document.getElementById('stepIndex').value=DATA.diagnosis.stepIndex||''
-    document.getElementById('note').value=DATA.diagnosis.note||''
-    ;(DATA.diagnosis.evidence||[]).forEach(n=>{const cb=document.querySelector('#evChecks input[value="'+n+'"]');if(cb)cb.checked=true})
-    document.getElementById('diagState').textContent='已保存：'+esc(DATA.diagnosis.verdict)+' @'+esc(DATA.diagnosis.at||'')
+const id = new URLSearchParams(location.search).get('id')
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const STATUS = { pending: '待执行', running: '执行中', done: '已完成', failed: '失败' }
+const VERDICT = { frontend: '前端', backend: '后端', data: '数据', env: '环境/配置', case: '用例问题', unknown: '待定' }
+const SUGCLS = { frontend: 'v-frontend', backend: 'v-backend', data: 'v-data', env: 'v-env', case: 'v-case', unknown: 'v-unknown' }
+const CONF = { high: '高置信', medium: '中置信', low: '低置信' }
+let DATA = null
+
+function kb(n) {
+  if (n == null) return ''
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB'
+  return (n / 1024 / 1024).toFixed(1) + ' MB'
+}
+
+function renderHead(r) {
+  const total = Number(r.steps || 0), passed = Number(r.passed || 0), failed = Number(r.failed || 0)
+  const rate = (total && r.status !== 'pending') ? Math.round((passed / total) * 100) : null
+  const stCls = r.status === 'pending' ? 'warn' : r.status === 'running' ? 'info' : (failed || String(r.verdict || '').toUpperCase() === 'FAIL') ? 'bad' : 'ok'
+  document.getElementById('head').innerHTML =
+    '<div class="top">' +
+      '<span class="badge ' + stCls + '"><span class="d"></span>' + esc(STATUS[r.status] || r.verdict || '已完成') + '</span>' +
+      '<h2>' + esc(r.suite || r.id) + '</h2>' +
+      '<span class="rid">' + esc(r.id) + '</span>' +
+      '<span class="sp" style="flex:1"></span>' +
+      (r.verdict ? '<span class="badge ' + (String(r.verdict).toUpperCase() === 'PASS' ? 'ok' : 'bad') + '">' + esc(r.verdict) + '</span>' : '') +
+    '</div>' +
+    '<div class="metaline">' +
+      '<span>环境 <b>' + esc(r.env || '-') + '</b></span>' +
+      '<span>开始 <b>' + esc(r.startTime || '-') + '</b></span>' +
+      '<span>耗时 <b>' + esc(r.duration || '-') + '</b></span>' +
+      (r.caseIds && r.caseIds.length ? '<span>关联用例 <b>' + r.caseIds.length + '</b> 个</span>' : '') +
+    '</div>' +
+    '<div class="facts">' +
+      '<div class="fact"><b>' + (total || '-') + '</b><span>步骤</span></div>' +
+      '<div class="fact ok"><b>' + passed + '</b><span>通过</span></div>' +
+      '<div class="fact bad"><b>' + failed + '</b><span>失败</span></div>' +
+      '<div class="fact"><b>' + (rate == null ? '—' : rate + '%') + '</b><span>通过率</span></div>' +
+    '</div>' +
+    (r.notes ? '<div class="notes">' + esc(r.notes) + '</div>' : '')
+}
+
+function renderReport(r) {
+  const box = document.getElementById('reportBox')
+  const meta = document.getElementById('reportMeta')
+  const openLink = document.getElementById('openReport')
+  const url = '/report/' + encodeURIComponent(r.id) + '/'
+  const reload = document.getElementById('reloadReport')
+  reload.style.display = r.hasReport ? '' : 'none'
+  openLink.style.display = r.hasReport ? '' : 'none'
+  if (r.hasReport) {
+    meta.textContent = 'Airtest 报告 · 快照 / 录屏 / 步骤'
+    openLink.href = url
+    box.innerHTML = '<iframe class="report-frame" id="reportFrame" src="' + url + '" loading="lazy"></iframe>'
+  } else {
+    meta.textContent = ''
+    openLink.href = '#'
+    box.innerHTML = '<div class="report-empty">尚无报告。<br>AI 执行完成后会写入 <code>runs/' + esc(r.id) + '/index.html</code>。</div>'
   }
 }
-async function load(){const r=await fetch('/api/runs/'+encodeURIComponent(id));DATA=await r.json();render()}
-async function setStatus(st){await fetch('/api/runs/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:st})});load()}
-async function saveDiag(){
-  const evidence=[...document.querySelectorAll('#evChecks input:checked')].map(x=>x.value)
-  const body={verdict:document.getElementById('verdict').value,stepIndex:document.getElementById('stepIndex').value||null,note:document.getElementById('note').value,evidence}
-  const r=await fetch('/api/runs/'+encodeURIComponent(id)+'/diagnosis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-  if(!r.ok){alert('保存失败');return}
-  alert('诊断已保存');load()
+
+function renderEvidence(r) {
+  const ev = DATA.evidence || []
+  const box = document.getElementById('ev')
+  document.getElementById('evCount').textContent = ev.length ? ev.length + ' 个文件' : ''
+  if (!ev.length) { box.innerHTML = '<div class="empty2">暂无可展示证据（截图 / 录屏 / 网络 / 控制台）</div>'; return }
+  box.innerHTML = ev.map(f => {
+    const url = '/report/' + encodeURIComponent(r.id) + '/' + encodeURIComponent(f.name)
+    const ext = (f.name.split('.').pop() || f.kind || '').toLowerCase()
+    if (f.kind === 'image') {
+      return '<a class="evcard" href="' + url + '" target="_blank" title="' + esc(f.name) + '">' +
+        '<div class="thumb" style="background-image:url(\'' + url + '\')"></div>' +
+        '<span class="nm">' + esc(f.name) + '</span></a>'
+    }
+    return '<a class="evcard" href="' + url + '" target="_blank" title="' + esc(f.name) + '">' +
+      '<div class="file"><span class="ext">' + esc(ext || 'file') + '</span>' + (f.size ? '<span class="kb">' + kb(f.size) + '</span>' : '') + '</div>' +
+      '<span class="nm">' + esc(f.name) + '</span></a>'
+  }).join('')
+
+  // 诊断里的证据多选（chip）
+  document.getElementById('evChecks').innerHTML = ev.length
+    ? ev.map(f => '<label><input type="checkbox" value="' + esc(f.name) + '">' + esc(f.name) + '</label>').join('')
+    : '<span class="hint">（无）</span>'
 }
-async function analyze(){
-  document.getElementById('analysisState').textContent='分析中…'
-  const r=await fetch('/api/runs/'+encodeURIComponent(id)+'/analyze',{method:'POST'})
-  const j=await r.json()
-  document.getElementById('analysisState').textContent=''
-  if(!r.ok){alert(j.error||'分析失败');return}
-  DATA.analysis=j;render()
+
+function renderDiag() {
+  const s = DATA.suggestion || {}
+  const v = s.verdict || 'unknown'
+  const reasons = (s.reasons || []).join('；')
+  document.getElementById('sug').className = 'sug ' + (SUGCLS[v] || 'v-unknown')
+  document.getElementById('sug').innerHTML =
+    '<span class="v">' + esc(VERDICT[v] || v) + '</span> <span class="conf">' + esc(CONF[s.confidence] || s.confidence || '-') + '</span>' +
+    (reasons ? '<div class="why">' + esc(reasons) + '</div>' : '') +
+    (s.counts ? '<div class="cnt">证据：接口 ' + (s.counts.network || 0) + ' 条 / 控制台 ' + (s.counts.console || 0) + ' 条 / 步骤 ' + (s.counts.steps || 0) + ' 条</div>' : '')
+
+  const an = DATA.analysis, box = document.getElementById('analysis')
+  if (an && an.hints && an.hints.length) {
+    box.innerHTML = an.hints.map(h => '<div class="hit"><b>' + esc(h.kind) + '</b> <code>' + esc(h.file) + ':' + esc(h.line) + '</code><br>' + esc(h.why) + '</div>').join('')
+  } else if (an) {
+    box.innerHTML = '<span style="color:var(--muted-2)">未定位到相关代码（检查 data/config.json 的 codeRoots）</span>'
+  } else {
+    box.innerHTML = '<span style="color:var(--muted-2)">点「分析代码」按接口 / 堆栈定位到文件行</span>'
+  }
+
+  if (DATA.diagnosis) {
+    document.getElementById('verdict').value = DATA.diagnosis.verdict || 'unknown'
+    document.getElementById('stepIndex').value = DATA.diagnosis.stepIndex || ''
+    document.getElementById('note').value = DATA.diagnosis.note || ''
+    ;(DATA.diagnosis.evidence || []).forEach(n => {
+      const cb = document.querySelector('#evChecks input[value="' + n + '"]')
+      if (cb) cb.checked = true
+    })
+    document.getElementById('diagState').textContent = '已保存：' + (VERDICT[DATA.diagnosis.verdict] || DATA.diagnosis.verdict) + ' · ' + (DATA.diagnosis.at || '')
+  }
 }
-if(!id){document.getElementById('head').textContent='缺少 id 参数'}else{load()}
+
+function render() {
+  const r = DATA.run
+  document.title = (r.suite || r.id) + ' · 运行详情 · AI 测试平台'
+  if (window.App && App.setCrumbs) App.setCrumbs([{ label: '首页', href: '/' }, { label: '运行记录', href: '/runs.html' }, { label: r.suite || r.id }])
+  renderHead(r); renderReport(r); renderEvidence(r); renderDiag()
+
+  document.getElementById('taskLink').href = '/api/runs/' + encodeURIComponent(r.id) + '/task'
+  const taskEl = document.getElementById('task')
+  if (r.hasTask) {
+    taskEl.classList.remove('muted')
+    fetch('/api/runs/' + encodeURIComponent(r.id) + '/task').then(x => x.text()).then(t => { taskEl.textContent = t })
+  } else {
+    taskEl.classList.add('muted')
+    taskEl.textContent = '本次运行没有任务说明（task.md）。新建运行生成的待执行任务才会带 task.md。'
+  }
+}
+
+async function load() { const r = await fetch('/api/runs/' + encodeURIComponent(id)); DATA = await r.json(); render() }
+async function setStatus(st) {
+  await fetch('/api/runs/' + encodeURIComponent(id), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: st }) })
+  load()
+}
+async function saveDiag() {
+  const evidence = [...document.querySelectorAll('#evChecks input:checked')].map(x => x.value)
+  const body = { verdict: document.getElementById('verdict').value, stepIndex: document.getElementById('stepIndex').value || null, note: document.getElementById('note').value, evidence }
+  const r = await fetch('/api/runs/' + encodeURIComponent(id) + '/diagnosis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!r.ok) { alert('保存失败'); return }
+  alert('诊断已保存'); load()
+}
+async function analyze() {
+  document.getElementById('analysisState').textContent = '分析中…'
+  const r = await fetch('/api/runs/' + encodeURIComponent(id) + '/analyze', { method: 'POST' })
+  const j = await r.json()
+  document.getElementById('analysisState').textContent = ''
+  if (!r.ok) { alert(j.error || '分析失败'); return }
+  DATA.analysis = j; renderDiag()
+}
+
+document.getElementById('taskToggle').addEventListener('click', e => {
+  if (e.target.closest('#taskLink')) return
+  document.getElementById('taskCard').classList.toggle('collapsed')
+})
+document.getElementById('reloadReport').addEventListener('click', () => {
+  const f = document.getElementById('reportFrame')
+  if (f) f.src = f.src
+})
+
+if (!id) { document.getElementById('head').textContent = '缺少 id 参数' } else { load() }
 </script>
 <script src="/app.js" defer></script></body></html>
-
-

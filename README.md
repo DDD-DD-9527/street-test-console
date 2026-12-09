@@ -55,6 +55,11 @@ start-console.cmd
 |---|---|
 | ![用例详情](docs/screenshots/case-detail.png) | ![全局搜索](docs/screenshots/global-search.png) |
 
+运行详情：报告为主区（新窗口 / 刷新 / 内嵌），诊断常驻右侧（系统建议、代码定位、人工归因、关联证据），
+证据文件按类型出缩略图/文件卡，任务说明可折叠。
+
+![运行详情](docs/screenshots/run-detail.png)
+
 ## 证据采集与归因（P2）
 - `tools/run_with_evidence.mjs --run <id> --flow closed|browse`：真实执行并采集
   `network.json`、`console.json`、`requestfailed.json`、`pageerrors.json`、`steps.json` + 截图。
