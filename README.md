@@ -60,6 +60,17 @@ start-console.cmd
 
 ![运行详情](docs/screenshots/run-detail.png)
 
+## 报告样式（统一）
+所有报告共用 `public/report.css`，色板与控制台一致（白底卡片 + 靛蓝主色 + 绿/红状态），
+不再是各报告各自内联一套样式：
+
+- 历史报告：只保留 `<link rel="stylesheet" href="/report.css">`，早期手工模板用到的
+  `.resRow / .exec / .thead / .jrow` 等类在样式表兼容层里统一了外观；
+- 新报告：`tools/build_report.py` 生成时同样只引用该样式表；
+- 报告在控制台内嵌（约 630px 宽）时自动改为上下堆叠，不再横向溢出。
+
+![报告](docs/screenshots/report.png)
+
 ## 证据采集与归因（P2）
 - `tools/run_with_evidence.mjs --run <id> --flow closed|browse`：真实执行并采集
   `network.json`、`console.json`、`requestfailed.json`、`pageerrors.json`、`steps.json` + 截图。

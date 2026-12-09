@@ -33,57 +33,16 @@ def b64(p):
 
 TPL = r'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__TITLE__</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0b1622;color:#c7d2de;font-family:-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}
-.wrap{max-width:1680px;margin:0 auto;padding:0 24px 40px}
-.ptitle{text-align:center;color:#eef3f8;font-size:28px;font-weight:800;padding:24px 0 16px}
-.head{background:#0f2033;border:1px solid #1b3346;border-radius:6px;padding:18px 24px;display:flex;gap:24px;flex-wrap:wrap}
-.head .l{flex:1}.res{display:flex;align-items:center;gap:12px}
-.ico{width:42px;height:42px;border-radius:50%;border:2px solid #35c759;color:#35c759;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}
-.rt{font-size:18px;font-weight:700;color:#eef3f8}.badge{margin-left:8px;font-size:12px;color:#35c759;background:rgba(53,199,89,.12);padding:1px 8px;border-radius:4px;font-weight:700}
-.meta{margin-top:12px;display:grid;grid-template-columns:84px 1fr;gap:6px 14px;font-size:13.5px}.meta .k{color:#8aa0b6}
-.descBox{margin-top:6px;font-size:13.5px;line-height:1.9;color:#c7d2de;white-space:pre-wrap}
-.qvh{display:flex;align-items:center;gap:12px;margin:18px 0 10px}.qvh .t{font-weight:700;color:#dbe6f0}
-.qv{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;border-bottom:1px solid #1b3346}
-.qv .q{flex:none;width:104px;cursor:pointer;text-align:center}
-.qv .q .im{width:104px;height:66px;border:2px solid transparent;border-radius:3px;overflow:hidden;background:#0f2033}
-.qv .q.on .im{border-color:#4ea1ff}.qv .q img{width:100%;height:100%;object-fit:cover;object-position:top}
-.bottom{display:flex;gap:16px;margin-top:14px;align-items:flex-start}
-.listp{flex:0 0 460px;max-width:460px}
-.toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px}
-.toolbar button{background:#13283b;border:1px solid #24435c;color:#c7d2de;border-radius:4px;padding:3px 10px;font-size:12px;cursor:pointer}
-.toolbar button.on{background:#1d4e79;border-color:#2f6ea8;color:#fff}
-.rows{max-height:72vh;overflow:auto}
-.row{display:grid;grid-template-columns:44px 1fr 40px;align-items:center;padding:8px;border-bottom:1px solid #122536;cursor:pointer;font-size:13px}
-.row:hover{background:#0f2233}.row.on{background:#12304a;box-shadow:inset 3px 0 0 #4ea1ff}
-.row .no{color:#8aa0b6}.row .nm{color:#dbe6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dot{width:12px;height:12px;border-radius:50%;display:inline-block}.dot.pass{background:#35c759}.dot.fail{background:#ff5b5b}
-.detailp{flex:1;min-width:0;background:#0f2033;border:1px solid #1b3346;border-radius:6px;padding:18px 20px}
-.dh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dh .p{color:#35c759;font-weight:800;font-size:17px}.dh .st{font-size:19px;font-weight:700;color:#eef3f8}
-/* 快照 + 小窗录屏 并排 */
-.mediaRow{display:flex;gap:12px;margin-top:14px;align-items:flex-start}
-.snapwrap{flex:0 1 auto;max-width:62%;background:#0a1520;border:1px solid #1b3346;border-radius:6px;padding:6px;display:flex;align-items:flex-start;justify-content:center}
-.snapwrap img{max-width:100%;max-height:430px;object-fit:contain;cursor:zoom-in}
-.vidwrap{flex:0 0 132px;width:132px;background:#0a1520;border:1px solid #1b3346;border-radius:6px;padding:6px}
-.vidwrap video{width:100%;max-height:430px;display:block;background:#000;border-radius:4px}
-.vidwrap .cap{color:#7f93a8;font-size:11px;margin-top:4px;text-align:center}
-.vidwrap.hide{display:none}
-.dfields{margin-top:14px;display:grid;grid-template-columns:64px 1fr;gap:9px 14px;font-size:13.5px}
-.dfields .k{color:#8aa0b6}.dfields .v{color:#dbe6f0;line-height:1.7}
-.modal{position:fixed;inset:0;background:rgba(3,8,14,.9);display:none;align-items:center;justify-content:center;z-index:60}
-.modal.show{display:flex}.modal img{max-width:92vw;max-height:92vh;border-radius:6px}
-.foot{color:#5f7488;font-size:11.5px;margin-top:20px;line-height:1.8}
-@media(max-width:900px){.mediaRow{flex-direction:column}.snapwrap{max-width:100%}.vidwrap{flex:0 0 auto;width:100%;max-width:320px}}
-</style></head><body><div class="wrap">
+<link rel="stylesheet" href="/report.css"></head><body><div class="wrap">
 <div class="ptitle">Airtest Report · __TITLE__</div>
 <div class="head"><div class="l">
   <div class="res"><div class="ico">✓</div><div class="rt">Airtest 报告<span class="badge">[Passed]</span></div></div>
   <div class="meta"><div class="k">环境</div><div class="v">__ENV__</div><div class="k">时间</div><div class="v">__START__</div><div class="k">耗时</div><div class="v">__DUR__</div><div class="k">步骤</div><div class="v">__NP__ / __N__</div></div>
 </div><div class="l" style="border-left:1px solid #1b3346;padding-left:24px">
-  <div class="k" style="color:#8aa0b6;font-size:13.5px">说明</div><div class="descBox">__DESC__</div>
-  <div class="descBox" style="color:#8a5a00;background:#1a1508;border:1px solid #3a2f14;border-radius:6px;padding:8px 10px;margin-top:10px">__NOTES__</div>
+  <div class="k">说明</div><div class="descBox">__DESC__</div>
+  <div class="descNote">__NOTES__</div>
 </div></div>
-<div class="qvh"><span class="t">快览</span><span style="color:#5f7488;font-size:12px">点击缩略图跳到该步骤；详情内录屏与快照并排</span></div>
+<div class="qvh"><span class="t">快览</span><span class="sub">点击缩略图跳到该步骤；详情内录屏与快照并排</span></div>
 <div class="qv" id="qv"></div>
 <div class="bottom"><div class="listp"><div class="toolbar"><button data-f="all" class="on">全部</button><button data-f="pass">成功</button><button data-f="fail">失败</button></div><div class="rows" id="rows"></div></div>
 <div class="detailp" id="detail"></div></div>
