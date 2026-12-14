@@ -1,8 +1,8 @@
 {
-  "name": "street-test-console",
+  "name": "acceptance-workbench",
   "version": "1.0.0",
   "private": true,
-  "description": "街区体验 自动化测试报告台（Airtest 风格报告 + 真实录屏）",
+  "description": "多业务验收工作台（用例、运行、证据和诊断）",
   "scripts": {
     "start": "node server.js",
     "report": "python tools/build_report.py",

@@ -1,5 +1,5 @@
 /* ============================================================
-   AI 测试平台 · 共享壳层脚本
+   验收工作台 · 共享壳层脚本
    用法：页面 <body data-page="cases" data-crumb='[{"label":"街区体验"}]'>
    自动读取旧 .topbar 的 h1/.sub 作为页面标题，注入左侧一级导航 + 顶栏面包屑，
    并把页面原有内容整体收进 .shell-main（不改动页面自身 DOM 结构与脚本）。
@@ -60,7 +60,7 @@
     const rail = document.createElement('aside');
     rail.className = 'rail';
     rail.innerHTML =
-      '<a class="brand" href="/"><span class="logo">T</span><span class="brand-txt"><b>AI 测试平台</b><span>执行 · 证据 · 归因</span></span></a>' +
+      '<a class="brand" href="/"><span class="logo">A</span><span class="brand-txt"><b>验收工作台</b><span>执行 · 证据 · 归因</span></span></a>' +
       NAV.map(n => {
         if (n.group) return '<div class="grouplabel">' + n.group + '</div>';
         const on = n.k === activeKey() ? ' on' : '';

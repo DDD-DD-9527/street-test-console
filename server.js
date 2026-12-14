@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 街区体验·AI 测试执行与诊断平台（零依赖）
+ * 验收工作台（零依赖）
  * 能力：报告托管 + 用例库 + 运行任务（生成给 AI 执行）+ 诊断（前端/后端/数据/环境/用例）
  * 用法： node server.js   （默认 http://127.0.0.1:18090）
  */
@@ -520,13 +520,13 @@ const server = http.createServer(async (req, res) => {
 })
 
 server.listen(PORT, HOST, () => {
-  console.log('[street-test-console] listening on ' + HOST + ':' + PORT)
+  console.log('[acceptance-workbench] listening on ' + HOST + ':' + PORT)
   const nets = os.networkInterfaces()
   const lan = []
   Object.values(nets).forEach(list => (list || []).forEach(n => {
     if (n && n.family === 'IPv4' && !n.internal) lan.push(n.address)
   }))
-  console.log('[street-test-console] 本机访问: http://127.0.0.1:' + PORT)
-  if (lan.length) lan.forEach(ip => console.log('[street-test-console] 局域网访问: http://' + ip + ':' + PORT))
-  console.log('[street-test-console] runs dir: ' + RUNS)
+  console.log('[acceptance-workbench] 本机访问: http://127.0.0.1:' + PORT)
+  if (lan.length) lan.forEach(ip => console.log('[acceptance-workbench] 局域网访问: http://' + ip + ':' + PORT))
+  console.log('[acceptance-workbench] runs dir: ' + RUNS)
 })

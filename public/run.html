@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>运行详情 · AI 测试平台</title>
+<title>运行详情 · 验收工作台</title>
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/app.css">
 <style>
@@ -305,7 +305,7 @@ function renderDiag() {
 
 function render() {
   const r = DATA.run
-  document.title = (r.suite || r.id) + ' · 运行详情 · AI 测试平台'
+  document.title = (r.suite || r.id) + ' · 运行详情 · 验收工作台'
   if (window.App && App.setCrumbs) App.setCrumbs([{ label: '首页', href: '/' }, { label: '运行记录', href: '/runs.html' }, { label: r.suite || r.id }])
   renderHead(r); renderReport(r); renderEvidence(r); renderDiag()
 

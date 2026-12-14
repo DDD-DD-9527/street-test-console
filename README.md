@@ -1,6 +1,6 @@
-# AI 测试基座（通用）
+# 验收工作台
 
-通用测试执行与诊断基座：**环境 / 角色 / 模块 / 用例可配置**，街区体验仅作为首个接入模块。
+面向多业务的验收与测试工作台：**环境 / 角色 / 模块 / 用例可配置**，支持执行编排、证据留存、报告生成与问题归因。
 
 - **执行**：选用例 + 环境 + 账号 → 生成可交给 AI 执行的任务
 - **证据**：报告/快照/录屏/网络/控制台按步骤留存
@@ -19,7 +19,7 @@
 
 ## 快速开始
 ```bat
-git clone <repo> && cd street-test-console
+git clone <repo> acceptance-workbench && cd acceptance-workbench
 copy data\accounts.example.json data\accounts.json   :: 填真实令牌（不入库）
 copy data\config.example.json  data\config.json      :: 填本机代码根路径（不入库）
 start-console.cmd
@@ -95,7 +95,7 @@ start-console.cmd
 
 ## 目录
 ```
-street-test-console/
+acceptance-workbench/
   server.js                  # 零依赖 HTTP 服务（/api/runs、/report/<id>/）
   public/
     app.css / app.js         # 统一壳层：左侧导航、面包屑、全局搜索、通用组件
@@ -142,5 +142,5 @@ node tools/record_playwright.mjs
 ## 局域网
 服务默认监听 `0.0.0.0`，启动日志会打印局域网地址。外部电脑访问需管理员放行端口：
 ```bat
-netsh advfirewall firewall add rule name="street-test-console 18090" dir=in action=allow protocol=TCP localport=18090
+netsh advfirewall firewall add rule name="acceptance-workbench 18090" dir=in action=allow protocol=TCP localport=18090
 ```
